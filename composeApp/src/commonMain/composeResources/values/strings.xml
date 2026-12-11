@@ -283,6 +283,12 @@
     <string name="pref_imexport" comment="As in backup or restore the settings">Import &amp; export</string>
     <string name="pref_export" comment="backs up the settings to a file">Export</string>
     <string name="pref_export_desc">Backs up settings, edits and blocklist. Does not save logins for security reasons. Useful for moving between devices or sharing with friends.</string>
+    <string name="export_scrobbles">Export scrobbles</string>
+    <string name="export_scrobbles_desc">Saves all available scrobbles from the current account to a JSON file.</string>
+    <string name="export_scrobbles_action">Choose JSON file</string>
+    <string name="export_scrobbles_loading">Loading scrobbles…</string>
+    <string name="export_scrobbles_progress">Loading page %1$d of %2$d (%3$d scrobbles)</string>
+    <string name="export_scrobbles_writing">Saving %1$d scrobbles…</string>
     <string name="pref_import" comment="restores the settings from a backup/export file">Import</string>
     <string name="pref_imexport_network" comment="As in backup or restore the settings over network">Network</string>
     <string name="pref_imexport_code" comment="A code shown on the screen to be entered on the other device">Code</string>

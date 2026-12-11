@@ -300,6 +300,12 @@
     <string name="pref_imexport" comment="As in backup or restore the settings">Импорт и экспорт</string>
     <string name="pref_export" comment="backs up the settings to a file">Экспорт</string>
     <string name="pref_export_desc">Сохраняет настройки, правки и черный список. Не сохраняет логины по соображениям безопасности. Полезно для перемещения между устройствами или обмена с друзьями.</string>
+    <string name="export_scrobbles">Экспорт скробблов</string>
+    <string name="export_scrobbles_desc">Сохраняет все доступные скробблы текущего аккаунта в файл JSON.</string>
+    <string name="export_scrobbles_action">Выбрать файл JSON</string>
+    <string name="export_scrobbles_loading">Загрузка скробблов…</string>
+    <string name="export_scrobbles_progress">Загрузка страницы %1$d из %2$d (%3$d скробблов)</string>
+    <string name="export_scrobbles_writing">Сохранение %1$d скробблов…</string>
     <string name="pref_import" comment="restores the settings from a backup/export file">Импорт</string>
     <string name="pref_imexport_network" comment="As in backup or restore the settings over network">Сеть</string>
     <string name="pref_imexport_code" comment="A code shown on the screen to be entered on the other device">Код</string>

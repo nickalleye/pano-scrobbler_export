@@ -43,6 +43,7 @@ import com.arn.scrobble.pref.AppListScreen
 import com.arn.scrobble.pref.AutomationInfoScreen
 import com.arn.scrobble.pref.DeleteAccountScreen
 import com.arn.scrobble.pref.ExportScreen
+import com.arn.scrobble.pref.ExportScrobblesScreen
 import com.arn.scrobble.pref.ImportScreen
 import com.arn.scrobble.pref.OssCreditsScreen
 import com.arn.scrobble.pref.PrefsScreen
@@ -82,6 +83,7 @@ import pano_scrobbler.composeapp.generated.resources.login_in_browser
 import pano_scrobbler.composeapp.generated.resources.pleroma
 import pano_scrobbler.composeapp.generated.resources.pref_blocked_metadata
 import pano_scrobbler.composeapp.generated.resources.pref_export
+import pano_scrobbler.composeapp.generated.resources.export_scrobbles
 import pano_scrobbler.composeapp.generated.resources.pref_import
 import pano_scrobbler.composeapp.generated.resources.pref_oss_credits
 import pano_scrobbler.composeapp.generated.resources.pref_privacy_policy
@@ -395,6 +397,14 @@ object PanoNavGraph {
         entry<PanoRoute.Export> { route ->
             onSetTitleRes(route, Res.string.pref_export)
             ExportScreen(
+                onBack = goBack,
+                modifier = Modifier.navScrollableColumn()
+            )
+        }
+
+        entry<PanoRoute.ExportScrobbles> { route ->
+            onSetTitleRes(route, Res.string.export_scrobbles)
+            ExportScrobblesScreen(
                 onBack = goBack,
                 modifier = Modifier.navScrollableColumn()
             )

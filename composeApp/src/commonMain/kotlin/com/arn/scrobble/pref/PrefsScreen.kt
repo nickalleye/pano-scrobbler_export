@@ -122,6 +122,8 @@ import pano_scrobbler.composeapp.generated.resources.pref_delay_per
 import pano_scrobbler.composeapp.generated.resources.pref_enabled_apps_summary
 import pano_scrobbler.composeapp.generated.resources.pref_export
 import pano_scrobbler.composeapp.generated.resources.pref_export_desc
+import pano_scrobbler.composeapp.generated.resources.export_scrobbles
+import pano_scrobbler.composeapp.generated.resources.export_scrobbles_desc
 import pano_scrobbler.composeapp.generated.resources.pref_fetch_missing_album
 import pano_scrobbler.composeapp.generated.resources.pref_first_day_of_week
 import pano_scrobbler.composeapp.generated.resources.pref_imexport
@@ -973,6 +975,18 @@ fun PrefsScreen(
                     onNavigate(PanoRoute.Export)
                 }
             )
+        }
+
+        if (!PlatformStuff.isTv) {
+            filteredItem("export_scrobbles", Res.string.export_scrobbles) { title ->
+                TextPref(
+                    text = title,
+                    summary = stringResource(Res.string.export_scrobbles_desc),
+                    onClick = {
+                        onNavigate(PanoRoute.ExportScrobbles)
+                    }
+                )
+            }
         }
 
         filteredItem("import_restore", Res.string.pref_import) { title ->

@@ -92,6 +92,9 @@ sealed interface PanoRoute : NavKey {
     data object Export : PanoRoute
 
     @Serializable
+    data object ExportScrobbles : PanoRoute
+
+    @Serializable
     data object LoginFile : PanoRoute
 
     @Serializable
