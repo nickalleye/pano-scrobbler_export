@@ -39,5 +39,3 @@ object ArrayOrObjectTagSerializer : ArrayOrObjectSerializer<Tag>(Tag.serializer(
 object ArrayOrObjectArtistSerializer : ArrayOrObjectSerializer<Artist>(Artist.serializer())
 object ArrayOrObjectTrackSerializer : ArrayOrObjectSerializer<Track>(Track.serializer())
 object ArrayOrObjectAlbumSerializer : ArrayOrObjectSerializer<Album>(Album.serializer())
-object ArrayOrObjectScrobbleDetailsSerializer :
-    ArrayOrObjectSerializer<ScrobbleDetails>(ScrobbleDetails.serializer())

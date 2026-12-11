@@ -13,7 +13,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
 import com.arn.scrobble.api.UserAccountTemp
-import com.arn.scrobble.api.pleroma.PleromaOauthClientCreds
 import com.arn.scrobble.navigation.PanoRoute
 import org.jetbrains.compose.resources.stringResource
 import pano_scrobbler.composeapp.generated.resources.Res
@@ -27,12 +26,11 @@ actual fun WebViewScreen(
     onNavigate: (PanoRoute) -> Unit,
     modifier: Modifier,
     userAccountTemp: UserAccountTemp?,
-    pleromaOauthClientCreds: PleromaOauthClientCreds?,
     viewModel: WebViewVM,
 ) {
     val webViewClient = remember {
         PanoWebViewClient(
-            disableNavigation = userAccountTemp == null && pleromaOauthClientCreds == null
+            disableNavigation = userAccountTemp == null
         )
     }
     val loadingStr = stringResource(Res.string.loading)

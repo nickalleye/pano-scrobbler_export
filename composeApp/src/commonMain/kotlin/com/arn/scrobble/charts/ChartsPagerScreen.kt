@@ -124,15 +124,6 @@ fun ChartsPagerScreen(
                 placeholderItem = remember(type) {
                     getMusicEntryPlaceholderItem(type)
                 },
-                onCollageClick = {
-                    onNavigate(
-                        PanoRoute.Modal.CollageGenerator(
-                            user = user,
-                            timePeriod = selectedPeriod ?: return@EntriesGridOrList,
-                            collageType = type,
-                        )
-                    )
-                },
                 onLegendClick = {
                     onNavigate(PanoRoute.Modal.ChartsLegend)
                 },

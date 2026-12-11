@@ -1,7 +1,6 @@
 package com.arn.scrobble.charts
 
 import com.arn.scrobble.api.lastfm.LastfmPeriod
-import com.arn.scrobble.api.listenbrainz.ListenBrainzRange
 import com.arn.scrobble.utils.PanoTimeFormatter
 import com.arn.scrobble.utils.PlatformStuff
 import com.arn.scrobble.utils.Stuff.setMidnight
@@ -155,134 +154,6 @@ class TimePeriodsGenerator(
             return timeJumpEntries
         }
 
-    suspend fun listenBrainz(): List<TimePeriod> {
-        val timePeriods = mutableListOf<TimePeriod>()
-
-        var start: Long
-        var end: Long
-
-        fun resetCal() {
-            cal.timeInMillis = anchorTime
-            cal.setMidnight()
-            cal.firstDayOfWeek = Calendar.MONDAY
-        }
-
-        // this week
-        resetCal()
-        cal[Calendar.DAY_OF_WEEK] = Calendar.MONDAY
-        start = cal.timeInMillis
-        cal.add(Calendar.WEEK_OF_YEAR, 1)
-        end = cal.timeInMillis
-        timePeriods += TimePeriod(
-            start, end,
-            name = PanoTimeFormatter.dateRange(start, end),
-            listenBrainzRange = ListenBrainzRange.this_week
-        )
-
-        // previous week
-        resetCal()
-        cal[Calendar.DAY_OF_WEEK] = Calendar.MONDAY
-        cal.add(Calendar.WEEK_OF_YEAR, -1)
-        timePeriods += TimePeriod(
-            cal.timeInMillis, start,
-            name = PanoTimeFormatter.dateRange(cal.timeInMillis, start),
-            listenBrainzRange = ListenBrainzRange.week
-        )
-
-        // this month
-        resetCal()
-        cal[Calendar.DAY_OF_MONTH] = 1
-        start = cal.timeInMillis
-        cal.add(Calendar.MONTH, 1)
-        end = cal.timeInMillis
-
-        timePeriods += TimePeriod(
-            start, end,
-            name = PanoTimeFormatter.month(start),
-            listenBrainzRange = ListenBrainzRange.this_month
-        )
-
-        // previous month
-        resetCal()
-        cal[Calendar.DAY_OF_MONTH] = 1
-        cal.add(Calendar.MONTH, -1)
-        timePeriods += TimePeriod(
-            cal.timeInMillis, start,
-            name = PanoTimeFormatter.month(cal.timeInMillis),
-            listenBrainzRange = ListenBrainzRange.month
-        )
-
-
-        // prev quarter
-        resetCal()
-        cal[Calendar.DAY_OF_MONTH] = 1
-        val endMonth1 = if (cal[Calendar.MONTH] < Calendar.APRIL)
-            Calendar.JANUARY
-        else if (cal[Calendar.MONTH] < Calendar.JULY)
-            Calendar.APRIL
-        else if (cal[Calendar.MONTH] < Calendar.OCTOBER)
-            Calendar.JULY
-        else
-            Calendar.OCTOBER
-
-        cal[Calendar.MONTH] = endMonth1
-        end = cal.timeInMillis
-        cal.add(Calendar.MONTH, -3)
-        start = cal.timeInMillis
-        timePeriods += TimePeriod(
-            start, end,
-            name = PanoTimeFormatter.monthRange(start, end),
-            listenBrainzRange = ListenBrainzRange.quarter
-        )
-
-        // prev half year
-        resetCal()
-        cal[Calendar.DAY_OF_MONTH] = 1
-        val endMonth2 = if (cal[Calendar.MONTH] < Calendar.JULY)
-            Calendar.JANUARY
-        else
-            Calendar.JULY
-        cal[Calendar.MONTH] = endMonth2
-        end = cal.timeInMillis
-        cal.add(Calendar.MONTH, -6)
-        start = cal.timeInMillis
-        timePeriods += TimePeriod(
-            start, end,
-            name = PanoTimeFormatter.monthRange(start, end),
-            listenBrainzRange = ListenBrainzRange.half_yearly
-        )
-
-        // this year
-        resetCal()
-        cal[Calendar.DAY_OF_YEAR] = 1
-        start = cal.timeInMillis
-        cal.add(Calendar.YEAR, 1)
-        end = cal.timeInMillis
-        timePeriods += TimePeriod(
-            start, end,
-            name = PanoTimeFormatter.year(start),
-            listenBrainzRange = ListenBrainzRange.this_year
-        )
-
-        // previous year
-        resetCal()
-        cal[Calendar.DAY_OF_YEAR] = 1
-        cal.add(Calendar.YEAR, -1)
-        timePeriods += TimePeriod(
-            cal.timeInMillis, start,
-            name = PanoTimeFormatter.year(cal.timeInMillis),
-            listenBrainzRange = ListenBrainzRange.year
-        )
-
-        // overall
-        timePeriods += TimePeriod(
-            LastfmPeriod.OVERALL,
-            name = getString(Res.string.charts_overall),
-        )
-
-        return timePeriods
-    }
-
     companion object {
 
         private suspend fun getContinuousPeriodString(lastfmPeriod: LastfmPeriod) =
@@ -404,15 +275,6 @@ data class TimePeriod(
     val start: Long,
     val end: Long,
     val lastfmPeriod: LastfmPeriod? = null,
-    val listenBrainzRange: ListenBrainzRange? = when (lastfmPeriod) {
-        LastfmPeriod.WEEK -> ListenBrainzRange.week
-        LastfmPeriod.MONTH -> ListenBrainzRange.month
-        LastfmPeriod.QUARTER -> ListenBrainzRange.quarter
-        LastfmPeriod.HALF_YEAR -> ListenBrainzRange.half_yearly
-        LastfmPeriod.YEAR -> ListenBrainzRange.year
-        LastfmPeriod.OVERALL -> ListenBrainzRange.all_time
-        null -> null
-    },
     val name: String = "",
 ) {
 
@@ -424,7 +286,7 @@ data class TimePeriod(
     )
 
     override fun toString() =
-        "TimePeriod(start=${Date(start)}, end=${Date(end)}, period=$lastfmPeriod, listenBrainzPeriod=$listenBrainzRange, name=\"$name\")"
+        "TimePeriod(start=${Date(start)}, end=${Date(end)}, period=$lastfmPeriod, name=\"$name\")"
 }
 
 data class TimeJumpEntry(
@@ -440,7 +302,6 @@ enum class TimePeriodType {
     YEAR,
     CONTINUOUS,
     CUSTOM,
-    LISTENBRAINZ,
 }
 
 data class ListeningActivity(

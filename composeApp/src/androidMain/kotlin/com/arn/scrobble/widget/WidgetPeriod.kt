@@ -2,7 +2,6 @@ package com.arn.scrobble.widget
 
 import com.arn.scrobble.R
 import com.arn.scrobble.api.lastfm.LastfmPeriod
-import com.arn.scrobble.api.listenbrainz.ListenBrainzRange
 import com.arn.scrobble.charts.TimePeriod
 import com.arn.scrobble.charts.TimePeriodsGenerator
 import com.arn.scrobble.utils.AndroidStuff
@@ -56,17 +55,11 @@ enum class WidgetPeriod {
                 name = context.resources.getQuantityString(R.plurals.num_years, 1, 1)
             )
 
-            THIS_WEEK -> timePeriodsGenerator.weeks()[0].copy(
-                listenBrainzRange = ListenBrainzRange.this_week
-            )
+            THIS_WEEK -> timePeriodsGenerator.weeks()[0]
 
-            THIS_MONTH -> timePeriodsGenerator.months()[0].copy(
-                listenBrainzRange = ListenBrainzRange.this_month
-            )
+            THIS_MONTH -> timePeriodsGenerator.months()[0]
 
-            THIS_YEAR -> timePeriodsGenerator.years()[0].copy(
-                listenBrainzRange = ListenBrainzRange.this_year
-            )
+            THIS_YEAR -> timePeriodsGenerator.years()[0]
 
             ALL_TIME -> TimePeriod(
                 LastfmPeriod.OVERALL,

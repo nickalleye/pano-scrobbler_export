@@ -2,20 +2,10 @@ package com.arn.scrobble.onboarding
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.arn.scrobble.api.AccountType
 import com.arn.scrobble.api.Requesters
-import com.arn.scrobble.api.Scrobblables
-import com.arn.scrobble.api.UserAccountSerializable
 import com.arn.scrobble.api.UserAccountTemp
-import com.arn.scrobble.api.UserCached
-import com.arn.scrobble.api.file.FileScrobblable
 import com.arn.scrobble.api.lastfm.ApiException
-import com.arn.scrobble.api.lastfm.GnuFm
 import com.arn.scrobble.api.lastfm.LastFm
-import com.arn.scrobble.api.listenbrainz.ListenBrainz
-import com.arn.scrobble.api.pleroma.Pleroma
-import com.arn.scrobble.api.pleroma.PleromaOauthClientCreds
-import com.arn.scrobble.utils.PlatformFile
 import com.arn.scrobble.utils.Stuff
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -24,10 +14,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import org.jetbrains.compose.resources.getString
-import pano_scrobbler.composeapp.generated.resources.Res
-import pano_scrobbler.composeapp.generated.resources.failed_encode_url
-import pano_scrobbler.composeapp.generated.resources.required_fields_empty
 import java.io.IOException
 import java.net.UnknownHostException
 import kotlin.time.Duration.Companion.seconds
@@ -35,86 +21,9 @@ import kotlin.time.Duration.Companion.seconds
 class LoginViewModel : ViewModel() {
     private val _result = MutableSharedFlow<Result<Unit>>()
     val result = _result.asSharedFlow()
-    private val _pleromaCredsResult = MutableSharedFlow<Result<PleromaOauthClientCreds>>()
-    val pleromaCredsResult = _pleromaCredsResult.asSharedFlow()
 
     private val _tokenResult = MutableStateFlow<Result<String>?>(null)
     val tokenResult = _tokenResult.asStateFlow()
-
-    private var tealLoginJob: kotlinx.coroutines.Job? = null
-
-    fun tealLogin(identifier: String, appPassword: String) {
-        if (tealLoginJob?.isActive == true) return
-        tealLoginJob = viewModelScope.launch {
-            val result = if (identifier.isBlank() || appPassword.isBlank()) {
-                Result.failure(IllegalArgumentException(getString(Res.string.required_fields_empty)))
-            } else {
-                com.arn.scrobble.api.teal.Teal.login(identifier.trim(), appPassword.trim())
-            }
-            _result.emit(result)
-        }
-    }
-
-    fun gnufmLogin(
-        apiRoot: String,
-        username: String,
-        password: String,
-    ) {
-        viewModelScope.launch {
-            val result =
-                if (apiRoot.isNotBlank() && username.isNotBlank() && password.isNotBlank()) {
-                    // test login
-                    if (apiRoot.startsWith("test_creds_")) {
-                        addTestCreds(
-                            apiRoot.substringAfter("test_creds_"),
-                            username,
-                            password
-                        )
-                        Result.success(Unit)
-                    } else if (Stuff.isValidUrl(apiRoot)) {
-                        var apiRoot = apiRoot
-                        if (!apiRoot.endsWith('/'))
-                            apiRoot += '/'
-                        if (!apiRoot.endsWith("2.0/"))
-                            apiRoot += "2.0/"
-
-                        GnuFm.authAndGetSession(apiRoot, username, password)
-                            .map { }
-                    } else {
-                        Result.failure(IllegalArgumentException(getString(Res.string.failed_encode_url)))
-                    }
-                } else {
-                    Result.failure(IllegalArgumentException(getString(Res.string.required_fields_empty)))
-                }
-            _result.emit(result)
-        }
-    }
-
-
-    private suspend fun addTestCreds(serviceStr: String, username: String, sk: String): Boolean {
-        val type = try {
-            AccountType.valueOf(serviceStr.uppercase())
-        } catch (e: IllegalArgumentException) {
-            return false
-        }
-
-        Scrobblables.add(
-            UserAccountSerializable(
-                type,
-                UserCached(
-                    username,
-                    "https://last.fm/user/$username",
-                    username,
-                    "",
-                    -1,
-                ),
-                sk
-            )
-        )
-
-        return true
-    }
-
 
     fun fetchToken(userAccountTemp: UserAccountTemp, apiKey: String, apiSecret: String) {
         if (_tokenResult.value != null) return
@@ -128,136 +37,25 @@ class LoginViewModel : ViewModel() {
         }
     }
 
-    fun listenBrainzLogin(
-        token: String,
-        customServerSlot: Int?,
-        apiRoot: String = Stuff.LISTENBRAINZ_API_ROOT,
-        tlsTrustAll: Boolean = false,
-    ) {
-        val accountType = when (customServerSlot) {
-            1 -> AccountType.CUSTOM_LISTENBRAINZ
-            2 -> AccountType.CUSTOM_LISTENBRAINZ_2
-            3 -> AccountType.CUSTOM_LISTENBRAINZ_3
-            null -> AccountType.LISTENBRAINZ
-            else -> throw IllegalArgumentException("Invalid account type")
-        }
-
+    fun lastfmOobLogin(userAccountTemp: UserAccountTemp, token: String) {
         viewModelScope.launch {
-            val result = if (apiRoot.isNotBlank() && token.isNotBlank()) {
-                if (Stuff.isValidUrl(apiRoot)) {
-                    var apiRoot = apiRoot
-                    if (!apiRoot.endsWith('/'))
-                        apiRoot = "$apiRoot/"
+            var timeout = System.currentTimeMillis() + 60_000L
 
-                    val userAccount = UserAccountTemp(
-                        accountType,
-                        token,
-                        apiRoot,
-                        tlsTrustAll,
-                    )
-                    ListenBrainz.authAndGetSession(userAccount)
-                } else {
-                    Result.failure(IllegalArgumentException(getString(Res.string.failed_encode_url)))
-                }
-            } else {
-                Result.failure(IllegalArgumentException(getString(Res.string.required_fields_empty)))
-            }
-
-            _result.emit(result.map { })
-        }
-    }
-
-    fun pleromaCreateApp(apiRoot: String, redirectUri: String) {
-        viewModelScope.launch {
-            var apiRoot = apiRoot
-            val result = if (apiRoot.isNotBlank()) {
-                if (Stuff.isValidUrl(apiRoot)) {
-                    if (!apiRoot.endsWith('/'))
-                        apiRoot += '/'
-
-                    Pleroma.createApp(apiRoot, redirectUri)
-
-                } else {
-                    Result.failure(IllegalArgumentException(getString(Res.string.failed_encode_url)))
-                }
-            } else {
-                Result.failure(IllegalArgumentException(getString(Res.string.required_fields_empty)))
-            }
-
-            _pleromaCredsResult.emit(result)
-        }
-    }
-
-    fun pleromaLogin(
-        userAccountTemp: UserAccountTemp,
-        creds: PleromaOauthClientCreds,
-        token: String,
-    ) {
-        viewModelScope.launch {
-            Pleroma.authAndGetSession(
-                userAccountTemp.copy(authKey = token),
-                creds
-            )
-                .map { }
-                .let { _result.emit(it) }
-
-        }
-    }
-
-    fun lastfmOobLogin(
-        userAccountTemp: UserAccountTemp,
-        token: String,
-    ) {
-        viewModelScope.launch {
-            var tryAgainTimeout = System.currentTimeMillis() + 60_000L
-
-            while (tryAgainTimeout > System.currentTimeMillis()) {
-                val result = LastFm.authAndGetSession(
-                    userAccountTemp.copy(authKey = token),
-                )
-
-                // 14 - This token has not been authorized
+            while (timeout > System.currentTimeMillis()) {
+                val result = LastFm.authAndGetSession(userAccountTemp.copy(authKey = token))
                 if (
-                    result.isFailure && ((result.exceptionOrNull() as? ApiException)?.code == 14 ||
-                            (result.exceptionOrNull() is UnknownHostException))
+                    result.isFailure &&
+                    ((result.exceptionOrNull() as? ApiException)?.code == 14 ||
+                        result.exceptionOrNull() is UnknownHostException)
                 ) {
                     delay(8.seconds)
-                    val hasTimeLeft = tryAgainTimeout - System.currentTimeMillis() > 0
-
-                    if (!hasTimeLeft) {
+                    if (timeout <= System.currentTimeMillis())
                         _result.emit(Result.failure(IOException("Timeout waiting for authorization")))
-                    }
                 } else {
                     _result.emit(result.map { })
-                    tryAgainTimeout = 0 // stop trying
+                    timeout = 0
                 }
             }
-        }
-    }
-
-    fun fileLogin(
-        file: PlatformFile,
-        format: FileScrobblable.FileFormat
-    ) {
-        viewModelScope.launch {
-            val res = FileScrobblable.authAndGetAccount(file, format)
-            _result.emit(res.map { })
-        }
-    }
-
-    fun fileConvertLogin(
-        fromFile: PlatformFile,
-        fromFormat: FileScrobblable.FileFormat,
-        toFile: PlatformFile,
-        toFormat: FileScrobblable.FileFormat
-    ) {
-        viewModelScope.launch {
-            val res = FileScrobblable.authAndGetAccount(toFile, toFormat)
-                .mapCatching { toFileAccount ->
-                    FileScrobblable(toFileAccount)
-                        .convert(fromFile, fromFormat)
-                }
-            _result.emit(res)
         }
     }
 }

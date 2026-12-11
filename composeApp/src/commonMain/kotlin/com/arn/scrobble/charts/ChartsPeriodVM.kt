@@ -3,7 +3,6 @@ package com.arn.scrobble.charts
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.arn.scrobble.api.lastfm.LastfmPeriod
-import com.arn.scrobble.api.listenbrainz.ListenBrainzRange
 import com.arn.scrobble.charts.TimePeriodsGenerator.Companion.toTimePeriod
 import com.arn.scrobble.utils.PanoTimeFormatter
 import com.arn.scrobble.utils.PlatformStuff
@@ -69,7 +68,6 @@ class ChartsPeriodVM : ViewModel() {
             TimePeriodType.MONTH -> timePeriodsGenerator.months()
 
             TimePeriodType.YEAR -> timePeriodsGenerator.years()
-            TimePeriodType.LISTENBRAINZ -> timePeriodsGenerator.listenBrainz()
             else -> throw IllegalArgumentException("Unknown period type: $periodType")
         }
 
@@ -93,18 +91,6 @@ class ChartsPeriodVM : ViewModel() {
                 digestPeriod = null
                 timePeriods.firstNotNullOfOrNull {
                     if (it.lastfmPeriod == prevDigestPeriod) it else null
-                }
-            } else if (prevDigestPeriod != null && periodType == TimePeriodType.LISTENBRAINZ) {
-                digestPeriod = null
-                timePeriods.firstNotNullOfOrNull {
-                    val listenBrainzPeriod = when (prevDigestPeriod) {
-                        LastfmPeriod.WEEK -> ListenBrainzRange.week
-                        LastfmPeriod.MONTH -> ListenBrainzRange.month
-                        LastfmPeriod.YEAR -> ListenBrainzRange.year
-                        else -> null
-                    }
-
-                    if (it.listenBrainzRange == listenBrainzPeriod) it else null
                 }
             } else if (
                 selectedPeriod != null &&
@@ -143,18 +129,12 @@ class ChartsPeriodVM : ViewModel() {
             val periodType = _periodTypeToRegisteredTime.value?.first
 
 
-            if (periodType != TimePeriodType.LISTENBRAINZ && periodType != null && period != null) {
+            if (periodType != null && period != null) {
                 PlatformStuff.mainPrefs.updateData {
                     it.copy(
                         lastChartsPeriodType = periodType,
                         lastChartsLastfmPeriod = period,
                         lastChartsCustomPeriod = _customPeriodInput.value
-                    )
-                }
-            } else if (periodType == TimePeriodType.LISTENBRAINZ && period != null) {
-                PlatformStuff.mainPrefs.updateData {
-                    it.copy(
-                        lastChartsListenBrainzPeriod = period
                     )
                 }
             }

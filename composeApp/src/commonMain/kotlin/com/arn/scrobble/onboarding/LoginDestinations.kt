@@ -10,51 +10,23 @@ import io.ktor.http.URLBuilder
 import io.ktor.http.set
 
 object LoginDestinations {
-    fun route(accountType: AccountType): PanoRoute = when (accountType) {
-        AccountType.LASTFM -> {
-            val userAccountTemp = UserAccountTemp(
-                AccountType.LASTFM,
-                "",
-            )
+    fun route(accountType: AccountType): PanoRoute {
+        if (accountType != AccountType.LASTFM)
+            return PanoRoute.Onboarding
 
-            if (!PlatformStuff.isTv) {
+        val userAccountTemp = UserAccountTemp(AccountType.LASTFM, "")
+        if (PlatformStuff.isTv)
+            return PanoRoute.OobLastfmAuth(userAccountTemp)
 
-                val urlBuilder = URLBuilder("https://www.last.fm/api/auth")
-                urlBuilder.set {
-                    parameters.append("api_key", Requesters.lastfmUnauthedRequester.apiKey)
-                    parameters.append("cb", "${Stuff.DEEPLINK_SCHEME}://auth/lastfm")
-                }
-
-                PanoRoute.WebView(
-                    url = urlBuilder.buildString(),
-                    userAccountTemp = userAccountTemp
-                )
-            } else {
-                PanoRoute.OobLastfmLibreFmAuth(
-                    userAccountTemp = userAccountTemp,
-                )
-            }
+        val urlBuilder = URLBuilder("https://www.last.fm/api/auth")
+        urlBuilder.set {
+            parameters.append("api_key", Requesters.lastfmUnauthedRequester.apiKey)
+            parameters.append("cb", "${Stuff.DEEPLINK_SCHEME}://auth/lastfm")
         }
 
-        AccountType.LIBREFM -> {
-            val userAccountTemp = UserAccountTemp(
-                AccountType.LIBREFM,
-                "",
-                Stuff.LIBREFM_API_ROOT
-            )
-
-            PanoRoute.OobLastfmLibreFmAuth(
-                userAccountTemp = userAccountTemp,
-            )
-        }
-
-        AccountType.GNUFM -> PanoRoute.LoginGnufm
-        AccountType.LISTENBRAINZ -> PanoRoute.LoginListenBrainz
-        AccountType.CUSTOM_LISTENBRAINZ -> PanoRoute.LoginCustomListenBrainz(1)
-        AccountType.CUSTOM_LISTENBRAINZ_2 -> PanoRoute.LoginCustomListenBrainz(2)
-        AccountType.CUSTOM_LISTENBRAINZ_3 -> PanoRoute.LoginCustomListenBrainz(3)
-        AccountType.PLEROMA -> PanoRoute.LoginPleroma
-        AccountType.FILE -> PanoRoute.LoginFile
-        AccountType.TEALFM -> PanoRoute.LoginTeal
+        return PanoRoute.WebView(
+            url = urlBuilder.buildString(),
+            userAccountTemp = userAccountTemp
+        )
     }
 }

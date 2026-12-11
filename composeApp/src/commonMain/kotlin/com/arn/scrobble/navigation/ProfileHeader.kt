@@ -515,20 +515,12 @@ private fun ColumnScope.ProfileLinks(
             }
         )
 
-        if (accountType == AccountType.LASTFM ||
-            accountType == AccountType.LIBREFM ||
-            accountType == AccountType.LISTENBRAINZ
-        ) {
+        if (accountType == AccountType.LASTFM) {
             ButtonWithIcon(
                 icon = Icons.OpenInBrowser,
                 text = stringResource(Res.string.reports),
                 onClick = {
-                    val url = when (accountType) {
-                        AccountType.LASTFM -> "https://www.last.fm/user/${user.name}/listening-report/week"
-                        AccountType.LIBREFM -> "https://libre.fm/user/${user.name}/stats"
-                        AccountType.LISTENBRAINZ -> "https://listenbrainz.org/user/${user.name}/reports"
-                    }
-                    onOpenUrl(url)
+                    onOpenUrl("https://www.last.fm/user/${user.name}/listening-report/week")
                 }
             )
         }

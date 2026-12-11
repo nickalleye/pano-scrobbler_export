@@ -108,10 +108,6 @@ class ImExporter {
             val allowedPackagesFiltered =
                 exportData.settings.allowedPackages.filter(PlatformStuff::doesAppExist).toSet()
 
-            val extractFirstArtistPackagesFiltered =
-                exportData.settings.extractFirstArtistPackages.filter(PlatformStuff::doesAppExist)
-                    .toSet()
-
             PlatformStuff.mainPrefs.updateData {
                 it.updateFromPublicPrefs(
                     exportData.settings.copy(
@@ -119,10 +115,6 @@ class ImExporter {
                             it.allowedPackages
                         else
                             allowedPackagesFiltered,
-                        extractFirstArtistPackages = if (extractFirstArtistPackagesFiltered.isEmpty() && exportData.settings.extractFirstArtistPackages.isNotEmpty())
-                            it.extractFirstArtistPackages
-                        else
-                            extractFirstArtistPackagesFiltered,
                     )
                 )
             }

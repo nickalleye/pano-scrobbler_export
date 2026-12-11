@@ -83,13 +83,6 @@ fun HomePagerScreen(
                 pullToRefreshState = pullToRefreshState,
                 onSetRefreshing = { onSetRefreshing(tab, it) },
                 onNavigate = onNavigate,
-                editDataFlow = mainViewModel.editScrobbleUtils.editDataFlow,
-                scrobblerStateFlow = mainViewModel.scrobblerStateFlow,
-                updateScrobblerState = { mainViewModel.updateScrobblerServiceState(false) },
-                loadDrawerData = {
-                    if (user.isSelf)
-                        mainViewModel.loadDrawerData(user)
-                },
                 onTitleChange = {
                     scrobblesTitle = it
                 },

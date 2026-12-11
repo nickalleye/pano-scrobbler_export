@@ -20,7 +20,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.arn.scrobble.icons.BugReport
 import com.arn.scrobble.icons.Icons
-import com.arn.scrobble.main.ScrobblerState
 import com.arn.scrobble.ui.ButtonWithIcon
 import com.arn.scrobble.ui.FilePicker
 import com.arn.scrobble.ui.FilePickerMode
@@ -29,7 +28,6 @@ import com.arn.scrobble.ui.SearchEffect
 import com.arn.scrobble.utils.BugReportUtils
 import com.arn.scrobble.utils.PlatformStuff
 import com.arn.scrobble.utils.Stuff
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import pano_scrobbler.composeapp.generated.resources.Res
@@ -47,7 +45,6 @@ fun HelpScreen(
     searchFieldState: TextFieldState,
     searchTerm: String,
     modifier: Modifier = Modifier,
-    scrobblerStateFlow: StateFlow<ScrobblerState>,
     viewModel: MdViewerVM = viewModel {
         MdViewerVM(
             "https://kawaiidango.github.io/pano-scrobbler/faq.md",
@@ -94,7 +91,7 @@ fun HelpScreen(
                     ButtonWithIcon(
                         text = stringResource(Res.string.bug_report),
                         onClick = {
-                            BugReportUtils.mail(scrobblerStateFlow.value)
+                            BugReportUtils.mail()
                         },
                         icon = Icons.BugReport,
                     )

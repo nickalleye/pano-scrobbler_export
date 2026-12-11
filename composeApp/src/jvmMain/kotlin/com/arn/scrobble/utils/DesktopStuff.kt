@@ -2,7 +2,6 @@ package com.arn.scrobble.utils
 
 import co.touchlab.kermit.Logger
 import com.arn.scrobble.BuildKonfig
-import com.arn.scrobble.automation.Automation
 import java.io.File
 import java.net.URI
 import java.net.URISyntaxException
@@ -38,8 +37,6 @@ object DesktopStuff {
         var minimized = false
         var dataDir: String? = null
         var noUpdate = false
-        var automationCommand: String? = null
-        var automationArg: String? = null
 
         var index = 0
         while (index < args.size) {
@@ -61,21 +58,6 @@ object DesktopStuff {
                     noUpdate = true
                 }
 
-                "--${Automation.DESKTOP_QUIT}",
-                "--${Automation.ENABLE}",
-                "--${Automation.DISABLE}",
-                "--${Automation.LOVE}",
-                "--${Automation.UNLOVE}",
-                "--${Automation.CANCEL}",
-                "--${Automation.ALLOWLIST}",
-                "--${Automation.BLOCKLIST}" -> {
-                    automationCommand = args[index].removePrefix("--")
-                    index++
-                    if (index < args.size) {
-                        automationArg = args[index]
-                    }
-                }
-
                 else -> {
                     println("Unknown argument ignored: ${args[index]}")
                 }
@@ -86,9 +68,7 @@ object DesktopStuff {
         return CmdlineArgs(
             minimized = minimized,
             dataDir = dataDir,
-            noUpdateCheck = noUpdate,
-            automationCommand = automationCommand,
-            automationArg = automationArg
+            noUpdateCheck = noUpdate
         ).also {
             cmdlineArgs = it
         }

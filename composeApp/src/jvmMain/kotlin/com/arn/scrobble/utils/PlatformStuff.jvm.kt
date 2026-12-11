@@ -13,7 +13,6 @@ import com.arn.scrobble.api.lastfm.Artist
 import com.arn.scrobble.api.lastfm.MusicEntry
 import com.arn.scrobble.api.lastfm.Track
 import com.arn.scrobble.db.PanoDb
-import com.arn.scrobble.main.ScrobblerState
 import com.arn.scrobble.pref.MainPrefs
 import com.arn.scrobble.ui.PanoSnackbarVisuals
 import com.arn.scrobble.utils.Stuff.stateInWithCache
@@ -119,14 +118,6 @@ actual object PlatformStuff {
                 desktop.open(File(URI(url)))
             }
         }
-    }
-
-    actual suspend fun checkScrobblerState(requestRebind: Boolean): ScrobblerState {
-        // check pref
-        return if (!mainPrefs.data.map { it.scrobblerEnabled }.first())
-            ScrobblerState.Disabled
-        else
-            ScrobblerState.Running
     }
 
     actual fun getDeviceIdentifier(): String {

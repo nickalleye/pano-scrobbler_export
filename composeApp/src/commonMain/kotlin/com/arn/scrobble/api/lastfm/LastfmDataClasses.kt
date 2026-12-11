@@ -16,8 +16,6 @@ data class ImagesUrls(
 sealed class MusicEntry {
     abstract val name: String
     abstract val url: String?
-    abstract val mbid: String?
-    abstract val msid: String?
     abstract val listeners: Long?
     abstract val playcount: Long?
     abstract val userplaycount: Int?
@@ -71,10 +69,6 @@ data class Artist(
     @JsonNames("#text")
     override val name: String,
     override val url: String? = null,
-    @Transient
-    override val mbid: String? = null, // lastfm sometimes provides invalid mbids, so we ignore them
-    @Transient
-    override val msid: String? = null,
     @SerialName("stats")
     private val _stats: Stats? = null,
     @Serializable(with = StringOrLongSerializer::class)
@@ -106,10 +100,6 @@ data class Album(
     override val url: String? = null,
     @Serializable(with = LastFmImageSerializer::class)
     override val image: ImagesUrls? = null,
-    @Transient
-    override val mbid: String? = null, // lastfm sometimes provides invalid mbids, so we ignore them
-    @Transient
-    override val msid: String? = null,
     @Serializable(with = StringOrLongSerializer::class)
     override val listeners: Long? = null,
     @Serializable(with = StringOrLongSerializer::class)
@@ -142,12 +132,6 @@ data class Track(
     @SerialName("image")
     @Serializable(with = LastFmImageSerializer::class)
     private val _images: ImagesUrls? = null,
-    @Transient
-    override val mbid: String? = null, // lastfm sometimes provides invalid mbids, so we ignore them
-    @Transient
-    override val msid: String? = null,
-    @Transient
-    val appId: String? = null, // used for FileScrobblable only
     @Serializable(with = StringOrLongSerializer::class)
     override val listeners: Long? = null,
     @Serializable(with = StringOrLongSerializer::class)
@@ -305,11 +289,6 @@ data class LastfmResult(
 }
 
 @Serializable
-data class GnuFmResult(
-    val lfm: LastfmResult,
-)
-
-@Serializable
 data class TopTracksResponse(
     val toptracks: PageEntries<Track>,
 )
@@ -419,60 +398,6 @@ data class TrackScrobblesResponse(
     val trackscrobbles: PageEntries<Track>,
 )
 
-
-@Serializable
-data class NowPlayingResponse(
-    val nowplaying: ScrobbleDetails,
-)
-
-@Serializable
-data class ScrobbleDetails(
-    val artist: CorrectedDetails,
-    val track: CorrectedDetails,
-    val albumArtist: CorrectedDetails,
-    val album: CorrectedDetails,
-    val ignoredMessage: IgnoredDetails,
-)
-
-@Serializable
-data class CorrectedDetails(
-    @Serializable(with = StringOrBoolSerializer::class)
-    val corrected: Boolean,
-    @SerialName("#text")
-    val name: String?,
-)
-
-@Serializable
-data class IgnoredDetails(
-    @Serializable(with = StringOrIntSerializer::class)
-    val code: Int,
-    @SerialName("#text")
-    val message: String,
-)
-
-@Serializable
-data class ScrobbleResponse(
-    val scrobbles: Scrobbles,
-) {
-    @Serializable
-    data class Scrobbles(
-        @SerialName("@attr")
-        val attr: Attr,
-    ) {
-        @Serializable
-        data class Attr(
-            @Serializable(with = StringOrIntSerializer::class)
-            val accepted: Int = 0,
-            @Serializable(with = StringOrIntSerializer::class)
-            val ignored: Int,
-        )
-    }
-}
-
-@Serializable
-data class DeleteScrobbleResponse(
-    val result: Boolean,
-)
 
 @Serializable
 data class TokenResponse(

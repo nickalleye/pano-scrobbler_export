@@ -43,6 +43,7 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import pano_scrobbler.composeapp.generated.resources.Res
 import pano_scrobbler.composeapp.generated.resources.fix_it_action
+import pano_scrobbler.composeapp.generated.resources.lastfm
 import pano_scrobbler.composeapp.generated.resources.pref_privacy_policy
 import pano_scrobbler.composeapp.generated.resources.proxy
 import pano_scrobbler.composeapp.generated.resources.scrobble_services
@@ -50,14 +51,7 @@ import pano_scrobbler.composeapp.generated.resources.skip
 
 
 enum class OnboardingStepType {
-    LOGIN,
-    NOTIFICATION_LISTENER,
-    CHOOSE_APPS,
-    SEND_NOTIFICATIONS,
-    DISCORD_RICH_PRESENCE,
-    AUTOSTART,
-    BATTERY_OPTIMIZATIONS_IGNORE,
-    APP_LAUNCHER,
+    LOGIN
 }
 
 @Composable
@@ -95,53 +89,14 @@ fun ButtonStepperForLogin(
     navigate: (PanoRoute) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val accountTypesToStrings =
-        AccountType.entries.filterNot {
-            PlatformStuff.isTv && it == AccountType.FILE ||
-                    it == AccountType.CUSTOM_LISTENBRAINZ_2 ||
-                    it == AccountType.CUSTOM_LISTENBRAINZ_3
-        }.associateWith {
-            accountTypeLabel(it)
-        }
-
-    var dropDownShown by remember { mutableStateOf(false) }
-
-    FilledTonalToggleButton(
-        checked = dropDownShown,
-        onCheckedChange = {
-            dropDownShown = it
-        },
+    OutlinedButton(
+        shapes = ButtonDefaults.shapes(),
+        onClick = { navigate(LoginDestinations.route(AccountType.LASTFM)) },
         modifier = modifier
             .padding(top = 4.dp)
-            .testTag("login_type_dropdown")
+            .testTag("login_lastfm")
     ) {
-        Text(
-            stringResource(Res.string.scrobble_services)
-        )
-        Spacer(Modifier.size(ButtonDefaults.IconSpacing))
-        Icon(Icons.ArrowDropDown, contentDescription = null)
-
-        PanoDropdownMenu(
-            expanded = dropDownShown,
-            onDismissRequest = { dropDownShown = false }
-        ) {
-            accountTypesToStrings.forEach { (accType, string) ->
-                item(
-                    onClick = {
-                        navigate(LoginDestinations.route(accType))
-                        dropDownShown = false
-                    },
-                    text = {
-                        Text(
-                            string,
-                            modifier = Modifier
-                                .testTag("login_type_" + accType.name)
-                                .testTagsAsResId()
-                        )
-                    },
-                )
-            }
-        }
+        Text(stringResource(Res.string.lastfm))
     }
 }
 

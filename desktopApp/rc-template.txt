@@ -9,11 +9,11 @@ BLOCK "StringFileInfo"
 	BLOCK "040904b0"
 	{
 		VALUE "CompanyName", "kawaiiDango"
-		VALUE "FileDescription", "Pano Scrobbler"
+		VALUE "FileDescription", "Pano Scrobbler Export"
 		VALUE "FileVersion", "$versionMajor.$versionMinor"
 		VALUE "LegalCopyright", "(c) kawaiiDango"
 		VALUE "OriginalFilename", "$fileName"
-		VALUE "ProductName", "Pano Scrobbler"
+		VALUE "ProductName", "Pano Scrobbler Export"
 		VALUE "ProductVersion", "$versionMajor.$versionMinor"
 	}
 }

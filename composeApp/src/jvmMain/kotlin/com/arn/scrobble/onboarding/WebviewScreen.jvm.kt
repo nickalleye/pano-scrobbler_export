@@ -14,7 +14,6 @@ import androidx.compose.ui.Modifier
 import com.arn.scrobble.DesktopWebView
 import com.arn.scrobble.api.Requesters
 import com.arn.scrobble.api.UserAccountTemp
-import com.arn.scrobble.api.pleroma.PleromaOauthClientCreds
 import com.arn.scrobble.icons.HelpAutoMirrored
 import com.arn.scrobble.icons.Icons
 import com.arn.scrobble.navigation.PanoRoute
@@ -36,7 +35,6 @@ actual fun WebViewScreen(
     onNavigate: (PanoRoute) -> Unit,
     modifier: Modifier,
     userAccountTemp: UserAccountTemp?,
-    pleromaOauthClientCreds: PleromaOauthClientCreds?,
     viewModel: WebViewVM,
 ) {
     val title = stringResource(Res.string.login_in_browser)

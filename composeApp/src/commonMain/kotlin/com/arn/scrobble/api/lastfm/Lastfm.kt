@@ -1,22 +1,16 @@
 package com.arn.scrobble.api.lastfm
 
-import co.touchlab.kermit.Logger
-import com.arn.scrobble.api.AccountType
 import com.arn.scrobble.api.DrawerData
 import com.arn.scrobble.api.Requesters
 import com.arn.scrobble.api.Requesters.getPageResult
 import com.arn.scrobble.api.Requesters.getResult
-import com.arn.scrobble.api.Requesters.parseJsonBody
-import com.arn.scrobble.api.Requesters.postResult
 import com.arn.scrobble.api.Scrobblable
 import com.arn.scrobble.api.Scrobblables
-import com.arn.scrobble.api.ScrobbleResult
 import com.arn.scrobble.api.UserAccountSerializable
 import com.arn.scrobble.api.UserAccountTemp
 import com.arn.scrobble.api.UserCached
 import com.arn.scrobble.api.UserCached.Companion.toUserCached
 import com.arn.scrobble.api.cache.CacheStrategy
-import com.arn.scrobble.api.invalidatableLazy
 import com.arn.scrobble.charts.ListeningActivity
 import com.arn.scrobble.charts.TimePeriod
 import com.arn.scrobble.charts.TimePeriodsGenerator
@@ -25,46 +19,21 @@ import com.arn.scrobble.db.SeenTrackAlbumAssociation
 import com.arn.scrobble.utils.Stuff
 import com.arn.scrobble.utils.Stuff.cacheStrategy
 import com.arn.scrobble.utils.Stuff.setMidnight
-import io.ktor.client.plugins.ResponseException
-import io.ktor.client.plugins.cookies.HttpCookies
 import io.ktor.client.request.HttpRequestBuilder
-import io.ktor.client.request.forms.FormDataContent
-import io.ktor.client.request.forms.submitForm
-import io.ktor.client.request.header
 import io.ktor.client.request.parameter
-import io.ktor.client.request.setBody
 import io.ktor.client.request.url
-import io.ktor.http.Cookie
-import io.ktor.http.HttpHeaders
-import io.ktor.http.HttpStatusCode
 import io.ktor.http.Parameters
-import io.ktor.http.Url
 import io.ktor.http.parametersOf
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
-import org.jetbrains.compose.resources.getString
-import pano_scrobbler.composeapp.generated.resources.Res
-import pano_scrobbler.composeapp.generated.resources.lastfm_reauth
 import java.math.BigInteger
 import java.security.MessageDigest
 import java.util.Calendar
 import java.util.TreeMap
-import kotlin.time.Duration.Companion.seconds
 
 open class LastFm(userAccount: UserAccountSerializable) : Scrobblable(userAccount) {
-    class CookiesInvalidatedException(override val message: String) :
-        IllegalStateException()
-
     protected open val apiKey = Requesters.lastfmUnauthedRequester.apiKey
-    protected open val apiSecret = Requesters.lastfmUnauthedRequester.apiSecret
 
-    protected val apiRoot = when (userAccount.type) {
-        AccountType.LASTFM -> Stuff.LASTFM_API_ROOT
-        AccountType.LIBREFM -> Stuff.LIBREFM_API_ROOT
-        else -> userAccount.apiRoot!!
-    }
+    protected val apiRoot = userAccount.apiRoot ?: Stuff.LASTFM_API_ROOT
 
     protected val client get() = Requesters.genericKtorClient
 
@@ -75,93 +44,6 @@ open class LastFm(userAccount: UserAccountSerializable) : Scrobblable(userAccoun
         parameter("format", "json")
         parameter("api_key", apiKey)
         parameter("sk", userAccount.authKey)
-    }
-
-    override suspend fun updateNowPlaying(scrobbleData: ScrobbleData): Result<ScrobbleResult> {
-        val params = mutableMapOf(
-            "method" to "track.updateNowPlaying",
-            "artist" to scrobbleData.artist,
-            "track" to scrobbleData.track,
-            "duration" to scrobbleData.safeDuration()?.div(1000)?.toString(),
-            "album" to scrobbleData.album,
-            "trackNumber" to scrobbleData.trackNumber?.toString(),
-            "albumArtist" to scrobbleData.albumArtist,
-            "sk" to userAccount.authKey,
-            "api_key" to apiKey,
-            "format" to "json"
-        )
-
-        return client.postResult<NowPlayingResponse> {
-            url(apiRoot)
-            setBody(FormDataContent(toFormParametersWithSig(params, apiSecret)))
-        }.map { ScrobbleResult(it.nowplaying.ignoredMessage.code != 0) }
-    }
-
-    override suspend fun scrobble(scrobbleData: ScrobbleData): Result<ScrobbleResult> {
-        val params = mutableMapOf(
-            "method" to "track.scrobble",
-            "artist" to scrobbleData.artist,
-            "track" to scrobbleData.track,
-            "duration" to scrobbleData.safeDuration()?.div(1000)?.toString(),
-            "album" to scrobbleData.album,
-            "trackNumber" to scrobbleData.trackNumber?.toString(),
-            "albumArtist" to scrobbleData.albumArtist,
-            "timestamp" to (scrobbleData.timestamp / 1000).toString(),
-            "chosenByUser" to "1",
-            "sk" to userAccount.authKey,
-            "api_key" to apiKey,
-            "format" to "json"
-        )
-
-        return client.postResult<ScrobbleResponse> {
-            url(apiRoot)
-            setBody(FormDataContent(toFormParametersWithSig(params, apiSecret)))
-        }.map { ScrobbleResult(it.scrobbles.attr.ignored > 0) }
-    }
-
-    override suspend fun scrobble(scrobbleDatas: List<ScrobbleData>): Result<ScrobbleResult> {
-        val params = mutableMapOf<String, String?>(
-            "method" to "track.scrobble",
-            "sk" to userAccount.authKey,
-            "api_key" to apiKey,
-            "format" to "json"
-        )
-
-        scrobbleDatas.forEachIndexed { index, scrobbleData ->
-            params["artist[$index]"] = scrobbleData.artist
-            params["track[$index]"] = scrobbleData.track
-            params["duration[$index]"] = scrobbleData.safeDuration()?.div(1000)?.toString()
-            params["album[$index]"] = scrobbleData.album
-            params["trackNumber[$index]"] = scrobbleData.trackNumber?.toString()
-            params["albumArtist[$index]"] = scrobbleData.albumArtist
-            params["timestamp[$index]"] = (scrobbleData.timestamp / 1000).toString()
-            params["chosenByUser[$index]"] = "1"
-        }
-
-        return client.postResult<ScrobbleResponse> {
-            url(apiRoot)
-            setBody(FormDataContent(toFormParametersWithSig(params, apiSecret)))
-        }.map { ScrobbleResult(it.scrobbles.attr.ignored > 0) }
-    }
-
-    override suspend fun loveOrUnlove(track: Track, love: Boolean): Result<ScrobbleResult> {
-        val params = mutableMapOf(
-            "method" to if (love) "track.love" else "track.unlove",
-            "artist" to track.artist.name,
-            "track" to track.name,
-            "sk" to userAccount.authKey,
-            "api_key" to apiKey,
-            "format" to "json"
-        )
-
-        return client.postResult<String> {
-            url(apiRoot)
-            setBody(FormDataContent(toFormParametersWithSig(params, apiSecret)))
-        }.map { ScrobbleResult(false) }
-    }
-
-    override suspend fun delete(track: Track) = runCatching {
-        LastfmUnscrobbler.unscrobble(track, userAccount.user.name)
     }
 
     override suspend fun getRecents(
@@ -416,70 +298,6 @@ open class LastFm(userAccount: UserAccountSerializable) : Scrobblable(userAccoun
     }
 
 
-    suspend fun addUserTagsFor(entry: MusicEntry, tags: String): Result<String> {
-        val params = mutableMapOf(
-            "tags" to tags,
-            "format" to "json",
-            "api_key" to apiKey,
-            "sk" to userAccount.authKey,
-        )
-        when (entry) {
-            is Artist -> {
-                params["method"] = "artist.addTags"
-                params["artist"] = entry.name
-            }
-
-            is Album -> {
-                params["method"] = "album.addTags"
-                params["artist"] = entry.artist!!.name
-                params["album"] = entry.name
-            }
-
-            is Track -> {
-                params["method"] = "track.addTags"
-                params["artist"] = entry.artist.name
-                params["track"] = entry.name
-            }
-        }
-
-        return client.postResult<String> {
-            url(apiRoot)
-            setBody(FormDataContent(toFormParametersWithSig(params, apiSecret)))
-        }
-    }
-
-    suspend fun removeUserTagFor(entry: MusicEntry, tag: String): Result<String> {
-        val params = mutableMapOf(
-            "tag" to tag,
-            "format" to "json",
-            "api_key" to apiKey,
-            "sk" to userAccount.authKey,
-        )
-        when (entry) {
-            is Artist -> {
-                params["method"] = "artist.removeTag"
-                params["artist"] = entry.name
-            }
-
-            is Album -> {
-                params["method"] = "album.removeTag"
-                params["artist"] = entry.artist!!.name
-                params["album"] = entry.name
-            }
-
-            is Track -> {
-                params["method"] = "track.removeTag"
-                params["artist"] = entry.artist.name
-                params["track"] = entry.name
-            }
-        }
-
-        return client.postResult<String> {
-            url(apiRoot)
-            setBody(FormDataContent(toFormParametersWithSig(params, apiSecret)))
-        }
-    }
-
     suspend fun getUserTagsFor(entry: MusicEntry) = client.getResult<TagsResponse> {
         when (entry) {
             is Artist -> {
@@ -561,84 +379,6 @@ open class LastFm(userAccount: UserAccountSerializable) : Scrobblable(userAccoun
         parameter(key, value?.replace("+", "%2B"))
     }
 
-    object LastfmUnscrobbler {
-        suspend fun unscrobble(track: Track, username: String): Unit =
-            lock.withLock { // does this fix the csrf invalidation problem?
-                val csrfToken =
-                    cookieStorage.get(Url(URL_USER)).find { it.name == COOKIE_CSRFTOKEN }?.value
-
-                val parameters = Parameters.build {
-                    append(
-                        FIELD_CSRFTOKEN,
-                        csrfToken
-                            ?: throw CookiesInvalidatedException(getString(Res.string.lastfm_reauth))
-                    )
-                    append(FIELD_ARTIST, track.artist.name)
-                    append(FIELD_TRACK, track.name)
-                    append(
-                        FIELD_TIMESTAMP,
-                        track.date?.div(1000)?.toString() ?: throw IllegalStateException("no date")
-                    )
-                    append(FIELD_AJAX, "1")
-                }
-
-                val url = "$URL_USER$username/library/delete"
-
-                val response = unscrobbleClient.submitForm(url, parameters) {
-                    header(HttpHeaders.Referrer, URL_USER + username)
-                    header(HttpHeaders.Origin, "https://www.last.fm")
-                }
-
-                if (response.status == HttpStatusCode.OK) {
-                    val success = response.parseJsonBody<DeleteScrobbleResponse>().result
-
-                    // seems to return {"result": true} even for things that were already deleted
-                    if (!success) {
-                        Logger.e { "LastfmUnscrobbler: error unscrobbling" }
-                        throw CookiesInvalidatedException(getString(Res.string.lastfm_reauth))
-                    }
-                } else if (response.status == HttpStatusCode.Forbidden) {
-                    cookieStorage.clear()
-                    throw CookiesInvalidatedException(getString(Res.string.lastfm_reauth))
-                } else {
-                    throw ResponseException(
-                        response,
-                        "LastfmUnscrobbler: error unscrobbling: " + response.status.value
-                    )
-                }
-
-                // add a random delay to prevent 406 error
-                delay((5..10).random().seconds)
-            }
-
-        private const val COOKIE_CSRFTOKEN = "csrftoken"
-        private const val COOKIE_SESSIONID = "sessionid"
-
-        private const val URL_USER = "https://www.last.fm/user/"
-
-        private const val FIELD_CSRFTOKEN = "csrfmiddlewaretoken"
-
-        private const val FIELD_ARTIST = "artist_name"
-        private const val FIELD_TRACK = "track_name"
-        private const val FIELD_TIMESTAMP = "timestamp"
-        private const val FIELD_AJAX = "ajax"
-
-        private val lock by lazy { Mutex() }
-
-        val cookieStorage by lazy { CookiesDatastore() }
-        private val _unscrobbleClient = invalidatableLazy {
-            Requesters.genericKtorClient.config {
-                install(HttpCookies) {
-                    storage = cookieStorage
-                }
-            }
-        }
-
-        private val unscrobbleClient by _unscrobbleClient
-
-        fun invalidateClient() = _unscrobbleClient.invalidate()
-    }
-
     companion object {
 
         private fun String.md5(): String {
@@ -667,17 +407,9 @@ open class LastFm(userAccount: UserAccountSerializable) : Scrobblable(userAccoun
 
         suspend fun authAndGetSession(
             userAccountTemp: UserAccountTemp,
-            cookies: List<Cookie> = emptyList()
         ): Result<Session> {
-            val apiKey = if (userAccountTemp.type == AccountType.LASTFM)
-                Requesters.lastfmUnauthedRequester.apiKey
-            else
-                Stuff.LIBREFM_KEY
-
-            val apiSecret = if (userAccountTemp.type == AccountType.LASTFM)
-                Requesters.lastfmUnauthedRequester.apiSecret
-            else
-                Stuff.LIBREFM_KEY
+            val apiKey = Requesters.lastfmUnauthedRequester.apiKey
+            val apiSecret = Requesters.lastfmUnauthedRequester.apiSecret
 
             val apiRoot = userAccountTemp.apiRoot ?: Stuff.LASTFM_API_ROOT
 
@@ -687,14 +419,6 @@ open class LastFm(userAccount: UserAccountSerializable) : Scrobblable(userAccoun
                 apiSecret,
                 userAccountTemp.authKey
             ).mapCatching { session ->
-                // store lastfm cookies
-
-                val lastfmUrl = Url(Stuff.LASTFM_URL)
-
-                cookies.forEach { cookie ->
-                    LastfmUnscrobbler.cookieStorage.addCookie(lastfmUrl, cookie)
-                }
-
                 // get user info
                 Requesters.genericKtorClient.getResult<UserGetInfoResponse> {
                     url(userAccountTemp.apiRoot ?: Stuff.LASTFM_API_ROOT)
