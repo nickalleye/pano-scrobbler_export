@@ -98,7 +98,6 @@ private val TimePeriodType.stringRes
         TimePeriodType.WEEK -> Res.string.weeks
         TimePeriodType.MONTH -> Res.string.months
         TimePeriodType.YEAR -> Res.string.years
-        TimePeriodType.LISTENBRAINZ -> Res.string.listenbrainz
         else -> throw IllegalArgumentException("Unknown period type: $this")
     }
 
@@ -168,23 +167,8 @@ fun TimePeriodSelector(
     val resultEventBus = LocalResultEventBus.current
 
     LaunchedEffect(accountType, digestTimePeriod) {
-        when (accountType) {
-            AccountType.LISTENBRAINZ -> {
-                viewModel.setPeriodTypeAndRegisteredTime(
-                    TimePeriodType.LISTENBRAINZ,
-                    registeredTime
-                )
-                if (digestTimePeriod == null) {
-                    val selected = PlatformStuff.mainPrefs.data.map {
-                        it.lastChartsListenBrainzPeriod
-                    }.first()
-                    viewModel.setSelectedPeriod(selected)
-                }
-
-                typeSelectorShown = null
-            }
-
-            AccountType.LASTFM if digestTimePeriod == null -> {
+        when {
+            accountType == AccountType.LASTFM && digestTimePeriod == null -> {
                 val (type, selected, custom) = PlatformStuff.mainPrefs.data.map {
                     Triple(
                         it.lastChartsPeriodType,
@@ -352,7 +336,7 @@ fun TimePeriodSelector(
                 )
             }
 
-            TimePeriodType.CONTINUOUS, TimePeriodType.YEAR, TimePeriodType.LISTENBRAINZ -> {
+            TimePeriodType.CONTINUOUS, TimePeriodType.YEAR -> {
                 PanoDropdownMenu(
                     offset = selectedPeriodOffset,
                     expanded = dropdownTypeShown != null,
@@ -451,9 +435,7 @@ fun TimePeriodSelectorRow(
             itemsIndexed(
                 timePeriodsList,
                 key = { _, timePeriod ->
-                    timePeriod.lastfmPeriod?.name
-                        ?: timePeriod.listenBrainzRange?.name
-                        ?: timePeriod.start
+                    timePeriod.lastfmPeriod?.name ?: timePeriod.start
                 }
             ) { idx, timePeriod ->
                 val enabled = !PlatformStuff.isTv ||

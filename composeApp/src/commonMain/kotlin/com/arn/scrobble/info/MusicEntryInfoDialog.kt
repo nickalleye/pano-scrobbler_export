@@ -51,7 +51,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.paging.compose.collectAsLazyPagingItems
 import coil3.compose.AsyncImage
-import com.arn.scrobble.api.AccountType
 import com.arn.scrobble.api.UserCached
 import com.arn.scrobble.api.lastfm.Album
 import com.arn.scrobble.api.lastfm.Artist
@@ -71,7 +70,6 @@ import com.arn.scrobble.icons.Mic
 import com.arn.scrobble.icons.MusicNote
 import com.arn.scrobble.icons.OpenInBrowser
 import com.arn.scrobble.icons.Search
-import com.arn.scrobble.imageloader.MusicEntryImageReq
 import com.arn.scrobble.navigation.PanoRoute
 import com.arn.scrobble.panoicons.PanoIcons
 import com.arn.scrobble.panoicons.UserTag
@@ -136,17 +134,9 @@ fun MusicEntryInfoDialog(
     }
     val wikiLangs by PlatformStuff.mainPrefs.data.collectAsStateWithInitialValue { it.wikiLangs }
     var selectedLang by rememberSaveable { mutableStateOf(wikiLangs.firstOrNull() ?: "en") }
-    var isLoved by rememberSaveable { mutableStateOf<Boolean?>(null) }
     var expandedHeaderType by rememberSaveable { mutableIntStateOf(-1) }
     var expandedWikiType by rememberSaveable { mutableIntStateOf(-1) }
-    val userTags by viewModel.userTags.collectAsStateWithLifecycle()
-    val userTagsHistory by viewModel.userTagsHistory.collectAsStateWithLifecycle()
-    val accountType by PlatformStuff.mainPrefs.data.collectAsStateWithInitialValue {
-        it.currentAccountType
-    }
-    val useLastfm by PlatformStuff.mainPrefs.data.collectAsStateWithInitialValue {
-        it.lastfmApiAlways || it.currentAccountType == AccountType.LASTFM
-    }
+    val useLastfm = true
     val entries = remember(infoMap) {
         allTypes.mapNotNull { type ->
             val entry = infoMap?.get(type)
@@ -170,12 +160,6 @@ fun MusicEntryInfoDialog(
         )
     }
 
-    LaunchedEffect(infoMap) {
-        if (infoMap != null) {
-            isLoved = (infoMap?.get(Stuff.TYPE_TRACKS) as? Track)?.userloved
-        }
-    }
-
     Column(
         modifier = modifier
             .shimmerWindowBounds(!infoLoaded)
@@ -192,69 +176,22 @@ fun MusicEntryInfoDialog(
                     }
                     onExpand()
                 },
-                collapsedImage = if (entry is Album || entry is Artist) {
-                    {
-                        AsyncImage(
-                            model = remember(entry) {
-                                MusicEntryImageReq(entry, accountType)
-                            },
-                            placeholder = placeholderPainter(),
-                            error = placeholderImageVectorPainter(
-                                entry,
-                                Icons.BrokenImage
-                            ),
-                            contentDescription = when (entry) {
-                                is Album -> stringResource(Res.string.album_art)
-                                is Artist -> stringResource(Res.string.artist_image)
-                            },
-                            modifier = Modifier
-                                .size(48.dp)
-                                .clip(MaterialTheme.shapes.small)
-                        )
-                    }
-                } else null,
                 modifier = Modifier.padding(horizontal = 12.dp)
             )
 
             InfoActionsRow(
                 entry = entry,
-                originalEntry = viewModel.originalEntriesMap[type],
                 appId = appId,
-                user = user,
-                userTagsButtonSelected = userTags[type] != null,
-                onUserTagsClick = if (accountType == AccountType.LASTFM && !PlatformStuff.isTv) {
-                    {
-                        if (userTags[type] == null)
-                            viewModel.loadUserTagsIfNeeded(type)
-                        else
-                            viewModel.clearUserTags(type)
-                    }
-                } else null,
-                isLoved = isLoved,
-                onLoveClick = if ((entry as? Track)?.userloved != null) {
-                    {
-                        viewModel.setLoved(entry, isLoved != true)
-                        isLoved = isLoved != true
-                    }
-                } else null,
                 onNavigate = onNavigate,
                 modifier = Modifier.padding(horizontal = 24.dp)
             )
 
             InfoTags(
                 tags = entry.tags?.tag ?: emptyList(),
-                userTags = userTags[type],
-                userTagsHistory = userTagsHistory,
                 onTagClick = {
                     onNavigate(
                         PanoRoute.Modal.TagInfo(it)
                     )
-                },
-                onUserTagAdd = {
-                    viewModel.addUserTag(type, it)
-                },
-                onUserTagDelete = {
-                    viewModel.deleteUserTag(type, it)
                 },
                 modifier = Modifier.padding(horizontal = 24.dp)
             )
@@ -265,14 +202,6 @@ fun MusicEntryInfoDialog(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     if (entry is Album || entry is Artist) {
-                        InfoBigPicture(
-                            entry = entry,
-                            imgRequest = remember(entry) {
-                                MusicEntryImageReq(entry, accountType, isHeroImage = true)
-                            },
-                            modifier = Modifier.padding(horizontal = 24.dp)
-                        )
-
                         if (entry is Album) {
                             if (entry.tracks?.track != null) {
                                 InfoTrackList(
@@ -327,7 +256,7 @@ fun MusicEntryInfoDialog(
             if (entry.playcount != null || entry.listeners != null || !infoLoaded) {
                 InfoCountsForMusicEntry(
                     entry = entry,
-                    user = user.takeIf { accountType == AccountType.LASTFM },
+                    user = user,
                     onNavigate = onNavigate,
                     modifier = Modifier.padding(horizontal = 24.dp)
                 )
@@ -361,29 +290,6 @@ fun MusicEntryInfoDialog(
             }
         }
     }
-}
-
-@Composable
-private fun ColumnScope.InfoBigPicture(
-    entry: MusicEntry,
-    imgRequest: MusicEntryImageReq,
-    modifier: Modifier = Modifier,
-) {
-    AsyncImage(
-        model = imgRequest,
-        error = placeholderImageVectorPainter(entry, Icons.BrokenImage),
-        placeholder = placeholderPainter(),
-        contentDescription = when (entry) {
-            is Album -> stringResource(Res.string.album_art)
-            is Artist -> stringResource(Res.string.artist_image)
-            else -> null
-        },
-        modifier = modifier
-            .height(320.dp)
-            .aspectRatio(1f)
-            .align(Alignment.CenterHorizontally)
-            .clip(MaterialTheme.shapes.large)
-    )
 }
 
 @Composable
@@ -431,13 +337,7 @@ private fun InfoCountsForMusicEntry(
 @Composable
 private fun InfoActionsRow(
     entry: MusicEntry,
-    originalEntry: MusicEntry?,
     appId: String?,
-    user: UserCached,
-    userTagsButtonSelected: Boolean,
-    onUserTagsClick: (() -> Unit)?,
-    isLoved: Boolean?,
-    onLoveClick: (() -> Unit)?,
     onNavigate: (PanoRoute) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -447,53 +347,6 @@ private fun InfoActionsRow(
     PlatformStuff.mainPrefs.data.collectAsStateWithInitialValue { it.searchInSource && isLicenseValid }
 
     Row(modifier = modifier.fillMaxWidth()) {
-        if (onUserTagsClick != null) {
-            IconButtonWithTooltip(
-                icon = PanoIcons.UserTag,
-                onClick = onUserTagsClick,
-                checked = userTagsButtonSelected,
-                contentDescription = stringResource(Res.string.my_tags),
-            )
-        }
-
-        if (entry is Track && onLoveClick != null && isLoved != null) {
-            IconButtonWithTooltip(
-                enabled = user.isSelf,
-                onClick = onLoveClick,
-                icon = if (isLoved) Icons.FavoriteFilled else Icons.Favorite,
-                contentDescription = if (isLoved && user.isSelf)
-                    stringResource(Res.string.unlove)
-                else if (isLoved)
-                    stringResource(Res.string.user_loved, user.name)
-                else
-                    stringResource(Res.string.love),
-                modifier = if (user.isSelf) Modifier else Modifier.alpha(0.5f)
-            )
-        }
-
-        if (entry is Album || entry is Artist) {
-            IconButtonWithTooltip(
-                onClick = {
-                    onNavigate(
-                        PanoRoute.ImageSearch(
-                            artist = (entry as? Artist)?.copy(wiki = null), // wiki can be too long to serialize and parcel
-                            originalArtist = (originalEntry as? Artist)?.copy(wiki = null),
-                            album = (entry as? Album)?.copy(
-                                wiki = null,
-                                tracks = null
-                            ),
-                            originalAlbum = (originalEntry as? Album)?.copy(
-                                wiki = null,
-                                tracks = null
-                            )
-                        )
-                    )
-                },
-                icon = Icons.AddPhotoAlternate,
-                contentDescription = stringResource(Res.string.add_photo),
-            )
-        }
-
         IconButtonWithTooltip(
             onClick = {
                 scope.launch {
@@ -547,19 +400,12 @@ private fun InfoActionsRow(
 @Composable
 private fun ColumnScope.InfoTags(
     tags: List<Tag>,
-    userTags: Iterable<String>?,
-    userTagsHistory: List<String>,
     onTagClick: (Tag) -> Unit,
-    onUserTagAdd: (String) -> Unit,
-    onUserTagDelete: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    if (tags.isEmpty() && userTags == null) {
+    if (tags.isEmpty()) {
         return
     }
-
-    val userTagInput = rememberTextFieldState()
-    var dropdownShown by rememberSaveable { mutableStateOf(false) }
 
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -578,70 +424,6 @@ private fun ColumnScope.InfoTags(
             )
         }
 
-        userTags?.forEach { tagName ->
-            InputChip(
-                selected = true,
-                label = {
-                    Text(
-                        text = tagName,
-                    )
-                },
-                trailingIcon = {
-                    Icon(
-                        imageVector = Icons.Close,
-                        contentDescription = stringResource(Res.string.delete),
-                    )
-                },
-                shapes = InputChipDefaults.shapes(),
-                onClick = { onUserTagDelete(tagName) },
-            )
-        }
-    }
-
-    if (userTags != null) {
-        ExposedDropdownMenuBox(
-            expanded = dropdownShown,
-            onExpandedChange = { dropdownShown = it },
-            modifier = Modifier
-                .padding(end = 24.dp)
-                .align(Alignment.End)
-                .width(200.dp)
-        ) {
-            PanoOutlinedTextField(
-                userTagInput,
-                label = { Text(stringResource(Res.string.user_tags_hint)) },
-                trailingIcon = {
-                    ExposedDropdownMenuDefaults.TrailingIcon(expanded = dropdownShown)
-                },
-                keyboardOptions = KeyboardOptions.Default.copy(imeAction = ImeAction.Done),
-                onKeyboardAction = { performDefaultAction ->
-                    if (userTagInput.text.isNotBlank() &&
-                        userTagInput.text.split(",").all { it.isNotBlank() }
-                    ) {
-                        onUserTagAdd(userTagInput.text.toString())
-                        userTagInput.clearText()
-                    }
-
-                    performDefaultAction()
-                },
-                singleLine = true,
-                modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable)
-            )
-            ExposedDropdownMenu(
-                expanded = dropdownShown,
-                onDismissRequest = { dropdownShown = false }) {
-                userTagsHistory.forEachIndexed { index, tag ->
-                    DropdownMenuItem(
-                        onClick = {
-                            userTagInput.setTextAndPlaceCursorAtEnd(tag)
-                            dropdownShown = false
-                        },
-                        shape = MenuDefaults.itemShape(index, userTagsHistory.size).shape,
-                        text = { Text(tag) }
-                    )
-                }
-            }
-        }
     }
 }
 

@@ -1,26 +1,22 @@
 package com.arn.scrobble.pref
 
 import androidx.datastore.core.DataMigration
-import com.arn.scrobble.api.MetadataLookupEntity
+import com.arn.scrobble.api.AccountType
 
 
 class MainPrefsMigration6 : DataMigration<MainPrefs> {
-    private val version = 7
+    private val version = 8
 
     override suspend fun shouldMigrate(currentData: MainPrefs) =
         currentData.version < version
 
     override suspend fun migrate(currentData: MainPrefs): MainPrefs {
-        return if (currentData.changelogSeenHashcode == null) // first install
-            currentData.copy(
-                version = version,
-            )
-        // keep altMetadataSource = spotifyApi for existing installations
-        else
-            currentData.copy(
-                altMetadataSource = MetadataLookupEntity.Source.spotify.name.takeIf { currentData.spotifyApi },
-                version = version,
-            )
+        return currentData.copy(
+            scrobbleAccounts = currentData.scrobbleAccounts.filter { it.type == AccountType.LASTFM },
+            drawerData = currentData.drawerData.filterKeys { it == AccountType.LASTFM },
+            currentAccountType = AccountType.LASTFM,
+            version = version,
+        )
     }
 
     override suspend fun cleanUp() {

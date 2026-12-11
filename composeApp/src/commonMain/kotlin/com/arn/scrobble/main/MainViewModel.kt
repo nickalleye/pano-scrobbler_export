@@ -1,6 +1,5 @@
 package com.arn.scrobble.main
 
-import androidx.annotation.Keep
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -11,24 +10,18 @@ import com.arn.scrobble.api.Scrobblables
 import com.arn.scrobble.api.UserCached
 import com.arn.scrobble.api.lastfm.ApiException
 import com.arn.scrobble.billing.PurchaseMethod
-import com.arn.scrobble.db.PanoDb
-import com.arn.scrobble.edits.EditScrobbleUtils
 import com.arn.scrobble.ui.PanoSnackbarVisuals
 import com.arn.scrobble.utils.PlatformStuff
 import com.arn.scrobble.utils.Stuff
 import com.arn.scrobble.utils.VariantStuff
 import com.arn.scrobble.utils.redactedMessage
-import com.arn.scrobble.work.CommonWorkState
 import com.arn.scrobble.work.DigestWork
 import com.arn.scrobble.work.DigestWorker
-import com.arn.scrobble.work.PendingScrobblesWork
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
@@ -45,10 +38,6 @@ class MainViewModel : ViewModel() {
 
     val formattedPrice = repository.formattedPrice
 
-    val editScrobbleUtils = EditScrobbleUtils(viewModelScope)
-
-    private val _scrobblerStateFlow = MutableStateFlow<ScrobblerState>(ScrobblerState.Unknown)
-    val scrobblerStateFlow = _scrobblerStateFlow.asStateFlow()
     private var loadDrawerDataJob: Job? = null
     private var oauthJob: Job? = null
 
@@ -88,43 +77,6 @@ class MainViewModel : ViewModel() {
                 }
             }
 
-        // schedule pending scrobbles work on UI start
-        viewModelScope.launch {
-            val force = PanoDb.db.getPendingScrobblesDao().canForceRetry()
-            val hasPending = if (!force)
-                PanoDb.db.getPendingScrobblesDao().count() > 0
-            else
-                true
-
-            val isRunning = PendingScrobblesWork.state().first() == CommonWorkState.RUNNING
-
-            if (hasPending && !isRunning) {
-                PendingScrobblesWork.schedule(force)
-            }
-        }
-
-        updateScrobblerServiceState(true)
-    }
-
-    fun updateScrobblerServiceState(requestRebind: Boolean) {
-        viewModelScope.launch(Dispatchers.IO) {
-            if (requestRebind)
-                delay(2.seconds)
-
-            val state = PlatformStuff.checkScrobblerState(requestRebind)
-            _scrobblerStateFlow.value = state
-
-            if (!killedReasonReported && requestRebind &&
-                state is ScrobblerState.Killed && state.reason?.isProbablySystemKill == true
-            ) {
-                killedReasonReported = true
-                val message = state.reason.formatted()
-                val pss = " ${state.reason.pssMb} MB"
-                val importance = " ${state.reason.importance} i"
-                val notiState = if (!state.reason.fgNoti) " noFgNoti" else ""
-                Logger.e(AppExitException(message + pss + importance + notiState)) { message }
-            }
-        }
     }
 
     fun checkAndStoreLicense(receipt: String) {
@@ -211,10 +163,4 @@ class MainViewModel : ViewModel() {
         }
     }
 
-    companion object {
-        private var killedReasonReported = false
-    }
 }
-
-@Keep
-private class AppExitException(override val message: String) : RuntimeException()

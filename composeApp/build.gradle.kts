@@ -193,8 +193,6 @@ buildkonfig {
         val lastfmSecret = localProperties.getProperty("lastfm.secret")
             ?: throw IllegalStateException("lastfm.secret not found in local.properties")
 
-        val spotifyRefreshToken = localProperties.getProperty("spotify.refreshToken")
-
         buildConfigField(
             STRING,
             "LASTFM_KEY",
@@ -207,13 +205,6 @@ buildkonfig {
             xor(lastfmSecret, APP_ID),
             const = true
         )
-        buildConfigField(
-            STRING,
-            "SPOTIFY_REFRESH_TOKEN",
-            spotifyRefreshToken?.let { xor(it, APP_ID) } ?: "",
-            const = true
-        )
-
     }
 
     targetConfigs {

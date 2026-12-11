@@ -8,7 +8,7 @@ object DesktopWebView {
     var inited = false
         private set
     private var thread: Thread? = null
-    private var callbackUrlAndCookies: MutableSharedFlow<Pair<String, Map<String, String>>>? = null
+    private var callbackUrlAndCookies: MutableSharedFlow<String>? = null
 
     init {
         Runtime.getRuntime().addShutdownHook(Thread {
@@ -39,7 +39,7 @@ object DesktopWebView {
         }
     }
 
-    fun setCallbackFlow(flow: MutableSharedFlow<Pair<String, Map<String, String>>>) {
+    fun setCallbackFlow(flow: MutableSharedFlow<String>) {
         callbackUrlAndCookies = flow
     }
 
@@ -52,11 +52,7 @@ object DesktopWebView {
 
     @JvmStatic
     fun onCallback(url: String, cookies: Array<String>) {
-        val cookiesMap = cookies.associate {
-            val (name, value) = it.split("=", limit = 2)
-            name to value
-        }
-        callbackUrlAndCookies?.tryEmit(url to cookiesMap)
+        callbackUrlAndCookies?.tryEmit(url)
     }
 
     @JvmStatic

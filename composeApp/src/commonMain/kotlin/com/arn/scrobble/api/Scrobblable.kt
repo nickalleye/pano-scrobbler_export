@@ -2,20 +2,15 @@ package com.arn.scrobble.api
 
 import co.touchlab.kermit.Logger
 import com.arn.scrobble.api.cache.CacheStrategy
-import com.arn.scrobble.api.file.FileScrobblable
 import com.arn.scrobble.api.lastfm.Album
 import com.arn.scrobble.api.lastfm.ApiException
 import com.arn.scrobble.api.lastfm.Artist
-import com.arn.scrobble.api.lastfm.GnuFm
 import com.arn.scrobble.api.lastfm.LastFm
 import com.arn.scrobble.api.lastfm.MusicEntry
 import com.arn.scrobble.api.lastfm.PageAttr
 import com.arn.scrobble.api.lastfm.PageResult
-import com.arn.scrobble.api.lastfm.ScrobbleData
 import com.arn.scrobble.api.lastfm.Track
 import com.arn.scrobble.api.lastfm.User
-import com.arn.scrobble.api.listenbrainz.ListenBrainz
-import com.arn.scrobble.api.pleroma.Pleroma
 import com.arn.scrobble.charts.ListeningActivity
 import com.arn.scrobble.charts.TimePeriod
 import com.arn.scrobble.utils.PlatformStuff
@@ -23,18 +18,7 @@ import com.arn.scrobble.utils.Stuff
 import com.arn.scrobble.utils.Stuff.stateInWithCache
 import kotlinx.serialization.Serializable
 
-
 abstract class Scrobblable(val userAccount: UserAccountSerializable) {
-
-    abstract suspend fun updateNowPlaying(scrobbleData: ScrobbleData): Result<ScrobbleResult>
-
-    abstract suspend fun scrobble(scrobbleData: ScrobbleData): Result<ScrobbleResult>
-
-    abstract suspend fun scrobble(scrobbleDatas: List<ScrobbleData>): Result<ScrobbleResult>
-
-    abstract suspend fun loveOrUnlove(track: Track, love: Boolean): Result<ScrobbleResult>
-
-    abstract suspend fun delete(track: Track): Result<Unit>
 
     abstract suspend fun getRecents(
         page: Int,
@@ -68,7 +52,7 @@ abstract class Scrobblable(val userAccount: UserAccountSerializable) {
         page: Int,
         username: String = userAccount.user.name,
         cacheStrategy: CacheStrategy = CacheStrategy.CACHE_FIRST,
-        limit: Int = if (timePeriod.lastfmPeriod != null || timePeriod.listenBrainzRange != null) 50 else -1,
+        limit: Int = if (timePeriod.lastfmPeriod != null) 50 else -1,
     ): Result<PageResult<out MusicEntry>>
 
     abstract suspend fun getListeningActivity(
@@ -85,7 +69,7 @@ abstract class Scrobblable(val userAccount: UserAccountSerializable) {
         page: Int,
         username: String = userAccount.user.name,
         networkOnly: Boolean = false,
-        limit: Int = if (timePeriod.lastfmPeriod != null || timePeriod.listenBrainzRange != null) 50 else -1,
+        limit: Int = if (timePeriod.lastfmPeriod != null) 50 else -1,
     ): Result<PageResult<out MusicEntry>> {
         Logger.i { this::getChartsWithStonks.name + " $type timePeriod: $timePeriod prevTimePeriod: $prevTimePeriod" }
 
@@ -150,8 +134,6 @@ abstract class Scrobblable(val userAccount: UserAccountSerializable) {
     )
 }
 
-data class ScrobbleResult(val ignored: Boolean, val msid: String? = null)
-
 @Serializable
 enum class AccountType(val id: Int) {
     LASTFM(0),
@@ -161,8 +143,6 @@ enum class AccountType(val id: Int) {
     CUSTOM_LISTENBRAINZ_2(8),
     CUSTOM_LISTENBRAINZ_3(9),
     GNUFM(2),
-
-    //    MALOJA(5),
     TEALFM(10),
     PLEROMA(6),
     FILE(7);
@@ -174,10 +154,12 @@ object Scrobblables {
     private val scrobblablesCache = hashMapOf<UserAccountSerializable, Scrobblable>()
 
     private val accounts = PlatformStuff.mainPrefs.data
-        .stateInWithCache(Stuff.appScope) { it.scrobbleAccounts.distinctBy { it.type }.toSet() }
+        .stateInWithCache(Stuff.appScope) {
+            it.scrobbleAccounts.filter { account -> account.type == AccountType.LASTFM }.toSet()
+        }
 
     private val currentAccountType = PlatformStuff.mainPrefs.data
-        .stateInWithCache(Stuff.appScope) { it.currentAccountType }
+        .stateInWithCache(Stuff.appScope) { AccountType.LASTFM }
 
     val all: Collection<Scrobblable>
         @Synchronized
@@ -215,19 +197,20 @@ object Scrobblables {
             it.copy(
                 scrobbleAccounts = remainingAccounts,
                 drawerData = remainingDrawerData,
-                currentAccountType = currentAccountType,
-                cookies = if (type == AccountType.LASTFM)
-                    emptyMap()
-                else
-                    it.cookies
+                currentAccountType = currentAccountType
             )
         }
     }
 
     suspend fun add(userAccount: UserAccountSerializable) {
+        require(userAccount.type == AccountType.LASTFM) {
+            "Only Last.fm accounts are supported in this read-only client."
+        }
+
         PlatformStuff.mainPrefs.updateData {
             // if same type already exists, remove it first
-            val filteredAccounts = it.scrobbleAccounts.filterNot { it.type == userAccount.type }
+            val filteredAccounts =
+                it.scrobbleAccounts.filterNot { it.type == AccountType.LASTFM }
 
             if (filteredAccounts.any { it.apiRoot == userAccount.apiRoot }) {
                 throw ApiException(-1, "Account already exists")
@@ -235,28 +218,16 @@ object Scrobblables {
 
             it.copy(
                 scrobbleAccounts = filteredAccounts + userAccount,
+                drawerData = it.drawerData.filterKeys { type -> type == AccountType.LASTFM },
                 currentAccountType = userAccount.type
             )
         }
     }
 
     private fun accountToScrobblable(userAccount: UserAccountSerializable): Scrobblable {
-        return when (userAccount.type) {
-            AccountType.LASTFM -> LastFm(userAccount)
-            AccountType.LIBREFM,
-            AccountType.GNUFM,
-                -> GnuFm(userAccount)
-
-            AccountType.LISTENBRAINZ,
-            AccountType.CUSTOM_LISTENBRAINZ,
-            AccountType.CUSTOM_LISTENBRAINZ_2,
-            AccountType.CUSTOM_LISTENBRAINZ_3,
-                -> ListenBrainz(userAccount)
-
-            AccountType.PLEROMA -> Pleroma(userAccount)
-
-            AccountType.FILE -> FileScrobblable(userAccount)
-            AccountType.TEALFM -> com.arn.scrobble.api.teal.Teal(userAccount)
+        require(userAccount.type == AccountType.LASTFM) {
+            "Only Last.fm accounts are supported in this read-only client."
         }
+        return LastFm(userAccount)
     }
 }

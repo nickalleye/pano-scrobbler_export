@@ -31,15 +31,10 @@ import co.touchlab.kermit.Logger
 import co.touchlab.kermit.Severity
 import com.arn.scrobble.BuildKonfig
 import com.arn.scrobble.PanoNativeComponents
-import com.arn.scrobble.automation.Automation
 import com.arn.scrobble.billing.LicenseState
 import com.arn.scrobble.db.PanoDb
-import com.arn.scrobble.discordrpc.DiscordRpc
 import com.arn.scrobble.logger.JavaUtilFileLogger
-import com.arn.scrobble.media.PlayingTrackNotifyEvent
-import com.arn.scrobble.media.notifyPlayingTrackEvent
 import com.arn.scrobble.navigation.PanoNavigationType
-import com.arn.scrobble.pref.AppItem
 import com.arn.scrobble.themes.AppTheme
 import com.arn.scrobble.themes.DayNightMode
 import com.arn.scrobble.ui.SerializableWindowState
@@ -47,7 +42,6 @@ import com.arn.scrobble.updates.runUpdateAction
 import com.arn.scrobble.utils.DesktopStuff
 import com.arn.scrobble.utils.DesktopStuff.migrateAppImageDesktopFile
 import com.arn.scrobble.utils.LocaleUtils
-import com.arn.scrobble.utils.PanoNotifications
 import com.arn.scrobble.utils.PanoTrayUtils
 import com.arn.scrobble.utils.PlatformStuff
 import com.arn.scrobble.utils.Stuff
@@ -77,17 +71,10 @@ import org.jetbrains.compose.resources.ThemeQualifier
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.painterResource
 import pano_scrobbler.composeapp.generated.resources.Res
-import pano_scrobbler.composeapp.generated.resources.block
-import pano_scrobbler.composeapp.generated.resources.cancel
-import pano_scrobbler.composeapp.generated.resources.copy
-import pano_scrobbler.composeapp.generated.resources.discord_rich_presence
-import pano_scrobbler.composeapp.generated.resources.edit
 import pano_scrobbler.composeapp.generated.resources.fix_it_action
 import pano_scrobbler.composeapp.generated.resources.ic_launcher_with_bg
-import pano_scrobbler.composeapp.generated.resources.love
 import pano_scrobbler.composeapp.generated.resources.quit
 import pano_scrobbler.composeapp.generated.resources.settings
-import pano_scrobbler.composeapp.generated.resources.unlove
 import pano_scrobbler.composeapp.generated.resources.update_downloaded
 import java.awt.Cursor
 import java.awt.Dimension
@@ -161,12 +148,11 @@ private fun init() {
 
     PanoNativeComponents.init()
 
-    DiscordRpc.start()
 }
 
 private fun preventMultipleInstances() {
     val isSingleInstance = !PanoNativeComponents.sendIpcCommand(
-        Automation.DESKTOP_FOCUS_EXISTING,
+        "focus-existing",
         "",
     )
 
@@ -190,26 +176,11 @@ fun main(args: Array<String>) {
         }
     }
 
-    if (cmdlineArgs.automationCommand != null) {
-        // handle automation command
-        PanoNativeComponents.sendIpcCommand(
-            cmdlineArgs.automationCommand,
-            cmdlineArgs.automationArg ?: "",
-        )
+    val logFilePath = PlatformStuff.logsDir.resolve("pano-native-components.log")
+    PanoNativeComponents.setLogFilePath(logFilePath.absolutePath)
 
-        if (cmdlineArgs.automationCommand == Automation.DESKTOP_QUIT) {
-            // give the command some time to be sent before quitting
-            Thread.sleep(1500)
-        }
-
-        return
-    } else {
-        val logFilePath = PlatformStuff.logsDir.resolve("pano-native-components.log")
-        PanoNativeComponents.setLogFilePath(logFilePath.absolutePath)
-
-        if (!BuildKonfig.DEBUG)
-            preventMultipleInstances()
-    }
+    if (!BuildKonfig.DEBUG)
+        preventMultipleInstances()
 
     val initialPrefs = runBlocking { Stuff.initializeMainPrefsCache() }
 
@@ -241,155 +212,39 @@ fun main(args: Array<String>) {
         ?: "${DesktopStuff.execDirPath}/icons".takeIf { File(it).exists() }
         ?: ""
 
-    combine(
-        PanoNotifications.playingTrackStates,
-        DiscordRpc.wasSuccessful,
-        Stuff.globalUpdateAction,
-    ) { playingTrackInfo, discordRpcSuccessful, updateAction ->
-
-        var tooltipText = BuildKonfig.APP_NAME
-
-        playingTrackInfo.values.firstOrNull()
-            ?.let {
-                val appId = it.scrobbleData.appId
-
-                tooltipText =
-                    if ((it as? PlayingTrackNotifyEvent.TrackPlaying)?.nowPlaying == false)
-                        "✔️ "
-                    else
-                        ""
-
-                tooltipText +=
-                    if ((it as? PlayingTrackNotifyEvent.TrackPlaying)?.userLoved == true)
-                        "❤️ "
-                    else
-                        ""
-
-                tooltipText += it.scrobbleData.track
-                tooltipText += "\n" + it.scrobbleData.artist
-
-                if (appId != null)
-                    tooltipText += "\n" + AppItem(
-                        appId,
-                        PlatformStuff.loadApplicationLabel(appId)
-                    ).friendlyLabel
+    Stuff.appScope.launch {
+        Stuff.globalUpdateAction.collect { updateAction ->
+            val trayItems = buildList {
+                updateAction?.let {
+                    add(
+                        PanoTrayUtils.ItemId.Update.name to
+                            "🔄️ " + getString(Res.string.update_downloaded) + ": " + it.version
+                    )
+                }
+                add(PanoTrayUtils.ItemId.Open.name to getString(Res.string.fix_it_action))
+                add(PanoTrayUtils.ItemId.Settings.name to getString(Res.string.settings))
+                add(PanoTrayUtils.ItemId.Exit.name to getString(Res.string.quit))
             }
 
-        val trayItems = mutableListOf<Pair<String, String>>()
-
-        // tracks
-
-        playingTrackInfo.forEach { (notiKey, playingTrackState) ->
-            when (playingTrackState) {
-                is PlayingTrackNotifyEvent.TrackPlaying -> {
-                    val scrobbleData = playingTrackState.scrobbleData
-                    val nowPlaying = playingTrackState.nowPlaying
-
-                    val playingState =
-                        if (nowPlaying)
-                            "🎵 "
-                        else
-                            "✔️ "
-
-                    val lovedString =
-                        if (playingTrackState.userLoved)
-                            "❤️ " + getString(Res.string.unlove)
-                        else
-                            "🤍 " + getString(Res.string.love)
-
-                    trayItems += PanoTrayUtils.ItemId.TrackName.withSuffix(notiKey) to
-                            playingState + scrobbleData.track
-
-                    trayItems += PanoTrayUtils.ItemId.ArtistName.withSuffix(notiKey) to
-                            "🎙️ " + scrobbleData.artist
-
-                    if (!scrobbleData.album.isNullOrEmpty()) {
-                        trayItems += PanoTrayUtils.ItemId.AlbumName.withSuffix(notiKey) to
-                                "💿 " + scrobbleData.album
-                    }
-
-                    trayItems += PanoTrayUtils.ItemId.Separator.name to ""
-
-                    trayItems += PanoTrayUtils.ItemId.Love.withSuffix(notiKey) to
-                            lovedString
-                    trayItems += PanoTrayUtils.ItemId.Edit.withSuffix(notiKey) to
-                            "✏️ " +
-                            getString(Res.string.edit)
-
-                    if (playingTrackState.nowPlaying) {
-                        trayItems += PanoTrayUtils.ItemId.Cancel.withSuffix(notiKey) to
-                                "❌ " +
-                                getString(Res.string.cancel)
-                    }
-
-                    trayItems += PanoTrayUtils.ItemId.Block.withSuffix(notiKey) to
-                            "⛔ " +
-                            getString(Res.string.block)
-                    trayItems += PanoTrayUtils.ItemId.Copy.withSuffix(notiKey) to
-                            "📋 " +
-                            getString(Res.string.copy)
-                }
-
-                is PlayingTrackNotifyEvent.Error -> {
-                    val scrobbleError = playingTrackState.scrobbleError
-
-                    trayItems += PanoTrayUtils.ItemId.Error.withSuffix(notiKey) to
-                            scrobbleError.title
-                }
-            }
-
-            trayItems += PanoTrayUtils.ItemId.Separator.name to ""
-        }
-
-        if (discordRpcSuccessful) {
-            trayItems += PanoTrayUtils.ItemId.DiscordRpcDisabled.name to "✔️ " + getString(
-                Res.string.discord_rich_presence
+            val data = PanoTrayUtils.TrayData(
+                tooltip = BuildKonfig.APP_NAME,
+                menuItemIds = trayItems.map { it.first },
+                menuItemTexts = trayItems.map { it.second }
             )
-        }
+            trayData = data
 
-        updateAction?.let {
-            trayItems += PanoTrayUtils.ItemId.Update.name to "🔄️ " + getString(
-                Res.string.update_downloaded
-            ) + ": " + it.version
-        }
-
-        // always show these
-//        if (!windowShown)
-        trayItems += PanoTrayUtils.ItemId.Open.name to getString(Res.string.fix_it_action)
-
-        trayItems += PanoTrayUtils.ItemId.Settings.name to getString(Res.string.settings)
-
-        trayItems += PanoTrayUtils.ItemId.Exit.name to getString(Res.string.quit)
-
-        trayData = PanoTrayUtils.TrayData(
-            tooltip = tooltipText,
-            iconType = when {
-                playingTrackInfo.isEmpty() -> PanoTrayUtils.TrayIconState.Idle
-                playingTrackInfo.values.any { it is PlayingTrackNotifyEvent.Error } -> PanoTrayUtils.TrayIconState.Error
-                else -> PanoTrayUtils.TrayIconState.Scrobbling
-            },
-            menuItemIds = trayItems.map { it.first },
-            menuItemTexts = trayItems.map { it.second }
-        )
-
-        trayData?.let { trayData ->
-            val iconNamePrefix = "pano-scrobbler-"
-            val iconNameMiddle = trayData.iconType.name.lowercase()
             val iconNameSuffix = if (DesktopStuff.IS_WINDOWS) ""
-            else if (System.getenv("APPDIR") != null)
-                "-appimage-symbolic"
-            else
-                "-symbolic"
-
+            else if (System.getenv("APPDIR") != null) "-appimage-symbolic"
+            else "-symbolic"
             PanoNativeComponents.setTray(
-                iconName = "$iconNamePrefix$iconNameMiddle$iconNameSuffix",
-                tooltip = trayData.tooltip,
+                iconName = "pano-scrobbler-idle$iconNameSuffix",
+                tooltip = data.tooltip,
                 iconsDir = iconsDir,
-                menuItemIds = trayData.menuItemIds.toTypedArray(),
-                menuItemTexts = trayData.menuItemTexts.toTypedArray(),
+                menuItemIds = data.menuItemIds.toTypedArray(),
+                menuItemTexts = data.menuItemTexts.toTypedArray(),
             )
         }
-    }.launchIn(Stuff.appScope)
+    }
 
     // ------------------------ UI
 
@@ -717,10 +572,7 @@ private suspend fun trayMenuClickListener(
     onExit: () -> Unit
 ) {
     PanoTrayUtils.onTrayMenuItemClicked.collect { id ->
-        val splits = id.split(":", limit = 2)
-        val itemId = splits.first().let { PanoTrayUtils.ItemId.valueOf(it) }
-        val suffix = splits.getOrNull(1)
-        val playingTrackTrayInfo = PanoNotifications.playingTrackStates.value
+        val itemId = PanoTrayUtils.ItemId.valueOf(id)
 
         when (itemId) {
             PanoTrayUtils.ItemId.Exit -> {
@@ -738,56 +590,7 @@ private suspend fun trayMenuClickListener(
                 }
             }
 
-            PanoTrayUtils.ItemId.Error -> {
-                val errorState =
-                    (playingTrackTrayInfo[suffix] as? PlayingTrackNotifyEvent.Error)
-                        ?: return@collect
-
-                val scrobbleError = errorState.scrobbleError
-
-                if (scrobbleError.canFixMetadata) {
-                    onOpenIfNeeded()
-                }
-            }
-
-            else -> {
-                val scrobblingState =
-                    (playingTrackTrayInfo[suffix] as? PlayingTrackNotifyEvent.TrackPlaying)
-                        ?: return@collect
-                val scrobbleData = scrobblingState.scrobbleData
-
-                when (itemId) {
-                    PanoTrayUtils.ItemId.Love -> {
-                        notifyPlayingTrackEvent(
-                            PlayingTrackNotifyEvent.TrackLovedUnloved(
-                                hash = scrobblingState.hash,
-                                scrobbleData = scrobblingState.scrobbleData,
-                                msid = scrobblingState.msid,
-                                notiKey = scrobblingState.notiKey,
-                                loved = !scrobblingState.userLoved
-                            )
-                        )
-                    }
-
-                    PanoTrayUtils.ItemId.Cancel -> {
-                        notifyPlayingTrackEvent(
-                            PlayingTrackNotifyEvent.TrackCancelled(
-                                hash = scrobblingState.hash,
-                                showUnscrobbledNotification = false,
-                            )
-                        )
-                    }
-
-                    PanoTrayUtils.ItemId.Copy -> {
-                        val text = "${scrobbleData.artist} ${scrobbleData.track}"
-                        PlatformStuff.copyToClipboard(text)
-                    }
-
-                    else -> {
-                        onOpenIfNeeded()
-                    }
-                }
-            }
+            else -> Unit
         }
     }
 }

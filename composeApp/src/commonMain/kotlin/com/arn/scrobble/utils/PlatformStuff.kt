@@ -5,7 +5,6 @@ import androidx.datastore.core.DataStore
 import androidx.room3.RoomDatabase
 import com.arn.scrobble.api.lastfm.MusicEntry
 import com.arn.scrobble.db.PanoDb
-import com.arn.scrobble.main.ScrobblerState
 import com.arn.scrobble.pref.MainPrefs
 import java.io.File
 import java.io.OutputStream
@@ -39,8 +38,6 @@ expect object PlatformStuff {
     val supportsSpotifyRemote: Boolean
 
     val supportsMediaUserRating: Boolean
-
-    suspend fun checkScrobblerState(requestRebind: Boolean): ScrobblerState
 
     fun openInBrowser(url: String)
 

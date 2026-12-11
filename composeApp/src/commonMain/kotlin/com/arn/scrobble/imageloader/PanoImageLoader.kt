@@ -13,21 +13,11 @@ import coil3.request.crossfade
 import coil3.size.Precision
 import com.arn.scrobble.api.Requesters
 import com.arn.scrobble.utils.PlatformStuff
-import com.arn.scrobble.utils.Stuff
 import java.io.File
 
 object PanoImageLoader {
     private var inited = false
     const val CACHE_DIR_NAME = "coil"
-
-    private val musicEntryImageInterceptor by lazy { MusicEntryImageInterceptor() }
-
-    fun clearMusicEntryImageCache(req: MusicEntryImageReq) {
-        musicEntryImageInterceptor.clearCacheForEntry(req)
-    }
-
-    suspend fun resolveImageUrls(musicEntryImageReq: MusicEntryImageReq) =
-        musicEntryImageInterceptor.resolveUrls(musicEntryImageReq)
 
     fun newImageLoader(
         context: PlatformContext,
@@ -41,12 +31,6 @@ object PanoImageLoader {
                     .build()
             }
             .components {
-//            add(MusicEntryMapper())
-                add(MusicEntryReqKeyer())
-                add(musicEntryImageInterceptor)
-                add(StarMapper())
-                if (Stuff.isInDemoMode)
-                    add(DemoInterceptor())
                 add(
                     KtorNetworkFetcherFactory(
                         httpClient = { Requesters.baseKtorClient },

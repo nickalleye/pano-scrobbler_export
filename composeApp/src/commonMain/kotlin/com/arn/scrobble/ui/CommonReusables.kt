@@ -145,7 +145,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.SerializationException
 import okhttp3.HttpUrl.Companion.toHttpUrl
-import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import pano_scrobbler.composeapp.generated.resources.Res
 import pano_scrobbler.composeapp.generated.resources.add_exception
@@ -1188,52 +1187,9 @@ fun minGridSize(): Dp {
     }
 }
 
-fun accountTypeStringRes(accountType: AccountType): Pair<StringResource, StringResource?> {
-    val strRes = when (accountType) {
-        AccountType.LASTFM -> Res.string.lastfm
-        AccountType.LIBREFM -> Res.string.librefm
-        AccountType.GNUFM -> Res.string.like_instance
-        AccountType.LISTENBRAINZ -> Res.string.listenbrainz
-        AccountType.CUSTOM_LISTENBRAINZ,
-        AccountType.CUSTOM_LISTENBRAINZ_2,
-        AccountType.CUSTOM_LISTENBRAINZ_3
-            -> Res.string.like_instance
-
-        AccountType.PLEROMA -> Res.string.pleroma
-        AccountType.FILE -> Res.string.scrobble_to_file
-        AccountType.TEALFM -> Res.string.tealfm
-    }
-
-    val formatRes = when (accountType) {
-        AccountType.GNUFM -> Res.string.lastfm
-        AccountType.CUSTOM_LISTENBRAINZ,
-        AccountType.CUSTOM_LISTENBRAINZ_2,
-        AccountType.CUSTOM_LISTENBRAINZ_3
-            -> Res.string.listenbrainz
-
-        else -> null
-    }
-
-    return strRes to formatRes
-}
-
 @Composable
-fun accountTypeLabel(accountType: AccountType): String {
-    val (strRes, formatRes) = accountTypeStringRes(accountType)
-    return if (formatRes == null)
-        stringResource(strRes)
-    else {
-        val slot = when (accountType) {
-            AccountType.CUSTOM_LISTENBRAINZ -> 1
-            AccountType.CUSTOM_LISTENBRAINZ_2 -> 2
-            AccountType.CUSTOM_LISTENBRAINZ_3 -> 3
-            else -> null
-        }
-
-        stringResource(strRes, stringResource(formatRes)) +
-                if (slot != null) " $slot" else ""
-    }
-}
+fun accountTypeLabel(@Suppress("UNUSED_PARAMETER") accountType: AccountType): String =
+    stringResource(Res.string.lastfm)
 
 @Composable
 fun ListItemDefaults.myTransparentCheckableItemColors() = ListItemDefaults.colors().let {

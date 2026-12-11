@@ -1,6 +1,5 @@
 package com.arn.scrobble.onboarding
 
-import android.webkit.CookieManager
 import android.webkit.HttpAuthHandler
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
@@ -17,7 +16,7 @@ class PanoWebViewClient(
     private val disableNavigation: Boolean,
 ) : WebViewClient() {
     private var firstLoadFinished = false
-    lateinit var callbackUrlAndCookies: MutableSharedFlow<Pair<String, Map<String, String>>>
+    lateinit var callbackUrlAndCookies: MutableSharedFlow<String>
 
     override fun shouldOverrideUrlLoading(
         webView: WebView,
@@ -38,21 +37,7 @@ class PanoWebViewClient(
             val urlObj = Url(url)
 
             if (urlObj.protocol.name == Stuff.DEEPLINK_SCHEME && urlObj.segments.isNotEmpty()) {
-                val cookies = if (urlObj.segments.lastOrNull() == "lastfm") {
-                    CookieManager.getInstance()
-                        .getCookie(Stuff.LASTFM_URL)
-                        .orEmpty()
-                        .split(";").mapNotNull { cookie ->
-                            val pair = cookie.trim().split("=", limit = 2)
-                            if (pair.size == 2 && pair.all { it.isNotEmpty() }) {
-                                pair[0] to pair[1]
-                            } else
-                                null
-                        }.toMap()
-                } else {
-                    emptyMap()
-                }
-                callbackUrlAndCookies.tryEmit(url to cookies)
+                callbackUrlAndCookies.tryEmit(url)
 
                 webView.loadUrl("about:blank")
 

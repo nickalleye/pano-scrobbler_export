@@ -2,14 +2,6 @@ package com.arn.scrobble
 
 import androidx.annotation.Keep
 import co.touchlab.kermit.Logger
-import com.arn.scrobble.automation.Automation
-import com.arn.scrobble.media.CommonPlaybackState
-import com.arn.scrobble.media.DesktopMediaListener
-import com.arn.scrobble.media.MetadataInfo
-import com.arn.scrobble.media.PlaybackInfo
-import com.arn.scrobble.media.ScrobbleQueue
-import com.arn.scrobble.media.SessionInfo
-import com.arn.scrobble.media.listenForPlayingTrackEvents
 import com.arn.scrobble.utils.DesktopStuff
 import com.arn.scrobble.utils.PanoTrayUtils
 import com.arn.scrobble.utils.Stuff
@@ -21,7 +13,6 @@ import kotlin.system.exitProcess
 
 @Keep
 object PanoNativeComponents {
-    private var desktopMediaListener: DesktopMediaListener? = null
     val onFilePickedFlow = MutableSharedFlow<Pair<Int, String>>(extraBufferCapacity = 1)
     val onDarkModeChangeFlow = MutableStateFlow<Boolean?>(null)
     private var isEventLoopRunning = false
@@ -32,18 +23,7 @@ object PanoNativeComponents {
     }
 
     fun init() {
-        val scrobbleQueue = ScrobbleQueue(Stuff.appScope)
-        desktopMediaListener = DesktopMediaListener(
-            Stuff.appScope,
-            scrobbleQueue
-        )
-
         startEventLoopInThread()
-        desktopMediaListener!!.start()
-
-        Stuff.appScope.launch {
-            listenForPlayingTrackEvents(scrobbleQueue, desktopMediaListener!!)
-        }
     }
 
     fun startEventLoopInThread() {
@@ -63,16 +43,6 @@ object PanoNativeComponents {
 
     @JvmStatic
     fun onActiveSessionsChanged(uniqueAppIds: Array<String>, appNames: Array<String>) {
-        val sessionInfos = uniqueAppIds
-            .zip(appNames)
-            .map { (uniqueAppId, appName) ->
-                SessionInfo(
-                    rawAppId = uniqueAppId,
-                    appName = appName,
-                )
-            }
-
-        desktopMediaListener?.platformActiveSessionsChanged(sessionInfos)
     }
 
     @JvmStatic
@@ -88,29 +58,6 @@ object PanoNativeComponents {
         artUrl: String,
         trackUrl: String,
     ) {
-        val artUrl = artUrl.ifEmpty { null }
-            ?.takeIf {
-                it.toHttpUrlOrNull()?.topPrivateDomain() != null
-            } // i.e. not localhost, IP address, etc
-        val normalizedUrlHost = trackUrl.ifEmpty { null }
-            ?.toHttpUrlOrNull()?.host
-        val userRating = userRating.takeIf { it >= 0f }
-
-        val metadataInfo = MetadataInfo(
-            title = title,
-            artist = artist,
-            album = album,
-            albumArtist = albumArtist,
-            trackNumber = trackNumber,
-            duration = duration,
-
-            // always null for windows
-            artUrl = artUrl,
-            userRating = userRating,
-            normalizedUrlHost = normalizedUrlHost,
-        )
-
-        desktopMediaListener?.platformMetadataChanged(uniqueAppId, metadataInfo)
     }
 
     @JvmStatic
@@ -121,16 +68,6 @@ object PanoNativeComponents {
         canSkip: Boolean,
         canChangeChannel: Boolean,
     ) {
-        val playbackInfo = PlaybackInfo(
-            state = CommonPlaybackState.valueOf(state),
-            position = position,
-            canSkip = canSkip,
-        )
-        desktopMediaListener?.platformPlaybackStateChanged(
-            uniqueAppId,
-            playbackInfo,
-            canChangeChannel
-        )
     }
 
     @JvmStatic
@@ -140,15 +77,12 @@ object PanoNativeComponents {
 
     @JvmStatic
     fun onReceiveIpcCommand(command: String, arg: String) {
-        if (command == Automation.DESKTOP_FOCUS_EXISTING) {
+        if (command == "focus-existing") {
             PanoTrayUtils.onTrayMenuItemClickedFn(PanoTrayUtils.ItemId.Open.name)
-        } else if (command == Automation.DESKTOP_QUIT) {
+        } else if (command == "quit") {
             exitProcess(0)
         } else {
-            val wasSuccessful = Automation.executeAction(command, arg.ifEmpty { null }, null)
-            if (!wasSuccessful) {
-                Logger.w("command '$command' failed")
-            }
+            Logger.w("Unsupported command '$command'")
         }
     }
 
@@ -164,7 +98,7 @@ object PanoNativeComponents {
 
     @JvmStatic
     fun isAppIdAllowed(appId: String): Boolean {
-        return desktopMediaListener?.shouldScrobble(appId) == true
+        return false
     }
 
     // external

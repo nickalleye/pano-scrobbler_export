@@ -38,7 +38,6 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -61,7 +60,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.paging.compose.collectAsLazyPagingItems
 import com.arn.scrobble.api.AccountType
-import com.arn.scrobble.api.MetadataLookupEntity
 import com.arn.scrobble.api.UserCached
 import com.arn.scrobble.api.lastfm.Album
 import com.arn.scrobble.api.lastfm.Artist
@@ -77,7 +75,6 @@ import com.arn.scrobble.icons.Info
 import com.arn.scrobble.icons.Mic
 import com.arn.scrobble.icons.MoreVert
 import com.arn.scrobble.icons.MusicNote
-import com.arn.scrobble.icons.QuestionMark
 import com.arn.scrobble.icons.Tag
 import com.arn.scrobble.navigation.PanoRoute
 import com.arn.scrobble.ui.EntriesRow
@@ -116,7 +113,6 @@ import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import pano_scrobbler.composeapp.generated.resources.Res
 import pano_scrobbler.composeapp.generated.resources.albums
-import pano_scrobbler.composeapp.generated.resources.alt_metadata_source
 import pano_scrobbler.composeapp.generated.resources.artists
 import pano_scrobbler.composeapp.generated.resources.based_on
 import pano_scrobbler.composeapp.generated.resources.charts
@@ -124,7 +120,6 @@ import pano_scrobbler.composeapp.generated.resources.charts_custom
 import pano_scrobbler.composeapp.generated.resources.charts_no_data
 import pano_scrobbler.composeapp.generated.resources.create_collage
 import pano_scrobbler.composeapp.generated.resources.days
-import pano_scrobbler.composeapp.generated.resources.deezer
 import pano_scrobbler.composeapp.generated.resources.external_metadata
 import pano_scrobbler.composeapp.generated.resources.hidden_tags
 import pano_scrobbler.composeapp.generated.resources.is_turned_off
@@ -133,12 +128,10 @@ import pano_scrobbler.composeapp.generated.resources.lastfm
 import pano_scrobbler.composeapp.generated.resources.listening_activity
 import pano_scrobbler.composeapp.generated.resources.months
 import pano_scrobbler.composeapp.generated.resources.not_enough_data
-import pano_scrobbler.composeapp.generated.resources.nothing
 import pano_scrobbler.composeapp.generated.resources.num_albums
 import pano_scrobbler.composeapp.generated.resources.num_artists
 import pano_scrobbler.composeapp.generated.resources.num_scrobbles_noti
 import pano_scrobbler.composeapp.generated.resources.num_tracks
-import pano_scrobbler.composeapp.generated.resources.spotify
 import pano_scrobbler.composeapp.generated.resources.tag_cloud
 import pano_scrobbler.composeapp.generated.resources.tracks
 import pano_scrobbler.composeapp.generated.resources.weeks
@@ -167,12 +160,7 @@ fun ChartsOverviewScreen(
     val useLastfm by PlatformStuff.mainPrefs.data.collectAsStateWithInitialValue {
         it.lastfmApiAlways || it.currentAccountType == AccountType.LASTFM
     }
-    val altMetadataLearnt by PlatformStuff.mainPrefs.data.collectAsStateWithInitialValue {
-        it.altMetadataLearnt
-    }
-    var altMetadataDropdownShown by remember { mutableStateOf(false) }
     var isTimePeriodContinuous by rememberSaveable { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
 
     val scrollState = rememberScrollState()
     val density = LocalDensity.current
@@ -254,72 +242,6 @@ fun ChartsOverviewScreen(
         )
 
         Spacer(modifier = Modifier.height(8.dp))
-
-        if (!altMetadataLearnt) {
-            HeaderItemWithAction(
-                title = stringResource(Res.string.alt_metadata_source),
-                icon = Icons.QuestionMark,
-                trailingIconContentDescription = stringResource(Res.string.item_options),
-                onClick = {
-                    altMetadataDropdownShown = true
-                },
-            )
-
-            Box(
-                modifier = Modifier.align(Alignment.End)
-            ) {
-                PanoDropdownMenu(
-                    expanded = altMetadataDropdownShown,
-                    onDismissRequest = {
-                        altMetadataDropdownShown = false
-                    }
-                ) {
-                    item(
-                        text = { Text(stringResource(Res.string.deezer)) },
-                        onClick = {
-                            scope.launch {
-                                PlatformStuff.mainPrefs.updateData {
-                                    it.copy(
-                                        altMetadataSource = MetadataLookupEntity.Source.deezer.name,
-                                        altMetadataLearnt = true
-                                    )
-                                }
-                            }
-                            altMetadataDropdownShown = false
-                        },
-                    )
-                    item(
-                        text = { Text(stringResource(Res.string.spotify)) },
-                        onClick = {
-                            scope.launch {
-                                PlatformStuff.mainPrefs.updateData {
-                                    it.copy(
-                                        altMetadataSource = MetadataLookupEntity.Source.spotify.name,
-                                        altMetadataLearnt = true
-                                    )
-                                }
-                            }
-                            altMetadataDropdownShown = false
-                        },
-                    )
-                    item(
-                        text = { Text(stringResource(Res.string.nothing)) },
-                        onClick = {
-                            scope.launch {
-                                PlatformStuff.mainPrefs.updateData {
-                                    it.copy(
-                                        altMetadataSource = null,
-                                        altMetadataLearnt = true
-                                    )
-                                }
-                            }
-                            altMetadataDropdownShown = false
-                        },
-                    )
-                }
-            }
-            Spacer(modifier = Modifier.height(8.dp))
-        }
 
         EntriesRow(
             title = getMusicEntryQString(
@@ -428,38 +350,6 @@ fun ChartsOverviewScreen(
         )
 
         Spacer(modifier = Modifier.height(8.dp))
-
-        if (!PlatformStuff.isTv) {
-            FilledTonalButton(
-                shapes = ButtonDefaults.shapes(),
-                onClick = {
-                    onNavigate(
-                        PanoRoute.Modal.CollageGenerator(
-                            collageType = Stuff.TYPE_ALL,
-                            user = user,
-                            timePeriod = chartsPeriodViewModel.selectedPeriod.value
-                                ?: return@FilledTonalButton
-                        )
-                    )
-                }, contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
-                modifier = Modifier
-                    .align(Alignment.CenterHorizontally)
-            ) {
-                Icon(
-                    Icons.AutoAwesomeMosaic,
-                    contentDescription = null,
-                    modifier = Modifier.size(ButtonDefaults.IconSize)
-                )
-                Spacer(Modifier.size(ButtonDefaults.IconSpacing))
-                Text(
-                    stringResource(Res.string.create_collage),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
-        }
 
         SimpleHeaderItem(
             text = stringResource(Res.string.listening_activity),

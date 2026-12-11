@@ -7,13 +7,8 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import androidx.core.graphics.drawable.toBitmap
-import androidx.core.net.toUri
 import co.touchlab.kermit.Logger
 import com.arn.scrobble.R
-import com.arn.scrobble.imageloader.PanoImageLoader
-import com.arn.scrobble.utils.AndroidStuff
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
 import java.io.File
 
 class AppWidgetImageProvider : ContentProvider() {
@@ -39,16 +34,6 @@ class AppWidgetImageProvider : ContentProvider() {
         return ParcelFileDescriptor.open(cachedFile, ParcelFileDescriptor.MODE_READ_ONLY)
     }
 
-    private fun cacheFileOrNull(ctx: Context, name: String): File? {
-        if (name == "." || name == ".." || name.any { it == '/' || it == '\\' || it == '\u0000' })
-            return null
-
-        val cacheDir = File(ctx.cacheDir, PanoImageLoader.CACHE_DIR_NAME).canonicalFile
-        val file = File(cacheDir, name).canonicalFile
-
-        return file.takeIf { it.parentFile == cacheDir && it.isFile }
-    }
-
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor? {
         val ctx = context ?: return null
 
@@ -69,35 +54,6 @@ class AppWidgetImageProvider : ContentProvider() {
         if (segments.size != 3 || segments[0] != "image")
             return null
 
-        val widgetId = segments[1].toIntOrNull() ?: return null
-        val idx = segments[2].toIntOrNull() ?: return null
-
-        // widget ids are pruned in places, AppWidgetManager.getAppWidgetIds is slow
-        val widgetPrefs = runBlocking { AndroidStuff.widgetPrefs.data.first() }
-        val dataKey = widgetPrefs.widgets[widgetId]?.dataKey ?: return null
-        val item = widgetPrefs.chartsData[dataKey]?.data?.getOrNull(idx) ?: return null
-
-        val cachedImage = item.cachedImage
-
-        if (!cachedImage.isNullOrEmpty()) {
-            if (cachedImage.startsWith("content://")) {
-                // a user picked image, its permission was persisted by the app
-                return try {
-                    ctx.contentResolver.openFileDescriptor(cachedImage.toUri(), "r")
-                } catch (e: Exception) {
-                    Logger.d(e) { "content URI failed" }
-                    imagePlaceholder(ctx)
-                }
-            }
-
-            val cachedFile = cacheFileOrNull(ctx, cachedImage)
-            if (cachedFile != null) {
-                return ParcelFileDescriptor.open(cachedFile, ParcelFileDescriptor.MODE_READ_ONLY)
-            }
-        }
-
-        // Not cached — queue it and return placeholder
-        ChartsWidgetUpdaterWorker.scheduleImageFetch(ctx, widgetId, dataKey, item)
         return imagePlaceholder(ctx)
     }
 

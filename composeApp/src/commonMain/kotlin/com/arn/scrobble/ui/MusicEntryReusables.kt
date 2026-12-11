@@ -2,6 +2,7 @@ package com.arn.scrobble.ui
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -74,11 +75,6 @@ import androidx.compose.ui.unit.dp
 import androidx.paging.LoadState
 import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.itemKey
-import coil3.compose.AsyncImage
-import coil3.compose.LocalPlatformContext
-import coil3.memory.MemoryCache
-import coil3.request.ImageRequest
-import coil3.size.SizeResolver
 import com.arn.scrobble.api.lastfm.Album
 import com.arn.scrobble.api.lastfm.Artist
 import com.arn.scrobble.api.lastfm.MusicEntry
@@ -107,7 +103,6 @@ import com.arn.scrobble.icons.ListAutoMirrored
 import com.arn.scrobble.icons.Mic
 import com.arn.scrobble.icons.MoreVert
 import com.arn.scrobble.icons.PlayArrow
-import com.arn.scrobble.imageloader.MusicEntryImageReq
 import com.arn.scrobble.panoicons.Nothing
 import com.arn.scrobble.panoicons.PanoIcons
 import com.arn.scrobble.panoicons.RectFilled
@@ -167,10 +162,7 @@ fun MusicEntryListItem(
     menuContent: @Composable () -> Unit = {},
 ) {
     val hasOnlyOneClickable = onImageClick == null && onMenuToggle == null
-    var imageMemoryCacheKey by remember(entry) { mutableStateOf<MemoryCache.Key?>(null) }
-    val context = LocalPlatformContext.current
     val isNowPlaying = (entry as? Track)?.isNowPlaying == true
-    val accountType by PlatformStuff.mainPrefs.data.collectAsStateWithInitialValue { it.currentAccountType }
 
     val topText = if (entry is Track && entry.date != null)
         PanoTimeFormatter.relative(entry.date, stringResource(Res.string.time_just_now))
@@ -269,43 +261,8 @@ fun MusicEntryListItem(
                     )
                     .backgroundForShimmer(forShimmer)
             ) {
-                AsyncImage(
-                    model = remember(
-                        forShimmer,
-                        entry,
-                        isColumn,
-                        fetchAlbumImageIfMissing
-                    ) {
-                        if (forShimmer)
-                            null
-                        else
-                            ImageRequest.Builder(context)
-                                .data(
-                                    imageUrlOverride
-                                        ?: MusicEntryImageReq(
-                                            entry,
-                                            accountType = accountType,
-                                            isHeroImage = !fixedImageHeight,
-                                            fetchAlbumInfoIfMissing = fetchAlbumImageIfMissing
-                                        )
-                                )
-                                .placeholderMemoryCacheKey(imageMemoryCacheKey)
-                                .size(SizeResolver.ORIGINAL)
-                                .build()
-                    },
-                    fallback = placeholderImageVectorPainter(null),
-                    error = if (!isPending)
-                        placeholderImageVectorPainter(entry)
-                    else
-                        placeholderImageVectorPainter(entry, Icons.HourglassEmpty),
-                    // this placeholder overrides the one set in model
-                    placeholder = if (imageMemoryCacheKey != null)
-                        null
-                    else
-                        placeholderPainter(),
-                    onSuccess = {
-                        imageMemoryCacheKey = it.result.memoryCacheKey
-                    },
+                Image(
+                    painter = placeholderImageVectorPainter(entry),
                     contentDescription = stringResource(Res.string.album_art),
                     modifier = Modifier
                         .clip(artShape)
@@ -537,19 +494,8 @@ fun MusicEntryGridItem(
         shapes = ListItemDefaults.myBigImageShapes(),
     ) {
         Column {
-            AsyncImage(
-                model = if (forShimmer)
-                    null
-                else imageUrlOverride
-                    ?: MusicEntryImageReq(
-                        entry,
-                        accountType = accountType,
-                        isHeroImage = isHero,
-                        fetchAlbumInfoIfMissing = fetchAlbumImageIfMissing
-                    ),
-                fallback = placeholderImageVectorPainter(null),
-                error = placeholderImageVectorPainter(entry),
-                placeholder = placeholderPainter(),
+            Image(
+                painter = placeholderImageVectorPainter(entry),
                 contentDescription = stringResource(Res.string.album_art),
                 modifier = Modifier
                     .fillMaxWidth()

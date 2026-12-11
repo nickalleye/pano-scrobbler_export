@@ -77,17 +77,10 @@ fun ChartsWidgetConfigScreen(
     var period by rememberSaveable { mutableStateOf(prefs.period) }
     var bgAlpha by rememberSaveable { mutableFloatStateOf(prefs.bgAlpha) }
     var shadow by rememberSaveable { mutableStateOf(prefs.shadow) }
-    var images by rememberSaveable { mutableStateOf(prefs.images) }
     val accountTypesWithUsernames by PlatformStuff.mainPrefs.data.collectAsStateWithInitialValue { prefs ->
         prefs.scrobbleAccounts
             .distinctBy { it.type }
-            .filterNot {
-                it.type in arrayOf(
-                    AccountType.PLEROMA,
-                    AccountType.TEALFM,
-                    AccountType.FILE,
-                )
-            }
+            .filter { it.type == AccountType.LASTFM }
             .associate {
                 it.type to it.user.name
             }
@@ -138,7 +131,6 @@ fun ChartsWidgetConfigScreen(
             WidgetPreview(
                 shadow = shadow,
                 bgAlpha = bgAlpha,
-                images = images,
                 modifier = modifier
                     .size(300.dp, 270.dp)
             )
@@ -223,14 +215,6 @@ fun ChartsWidgetConfigScreen(
                     }
 
                     LabeledCheckbox(
-                        text = stringResource(Res.string.album_art),
-                        checked = images,
-                        onCheckedChange = { images = it },
-                        isSwitch = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-
-                    LabeledCheckbox(
                         text = stringResource(Res.string.appwidget_shadow),
                         checked = shadow,
                         onCheckedChange = { shadow = it },
@@ -257,7 +241,7 @@ fun ChartsWidgetConfigScreen(
                             prefs.copy(
                                 accountType = accountType,
                                 period = period,
-                                images = images,
+                                images = false,
                                 bgAlpha = bgAlpha,
                                 shadow = shadow
                             ),
@@ -282,7 +266,6 @@ fun ChartsWidgetConfigScreen(
 private fun WidgetPreview(
     shadow: Boolean,
     bgAlpha: Float,
-    images: Boolean,
     modifier: Modifier = Modifier,
 ) {
     key(shadow) { // re-inflate the layout when shadow changes
@@ -320,7 +303,7 @@ private fun WidgetPreview(
                 val listView = layout.findViewById<ListView>(R.id.appwidget_list)
                 ((listView.adapter as? HeaderViewListAdapter)
                     ?.wrappedAdapter as? FakeChartsAdapter)
-                    ?.setShowImages(images)
+                    ?.setShowImages(false)
             },
             onReset = {
 

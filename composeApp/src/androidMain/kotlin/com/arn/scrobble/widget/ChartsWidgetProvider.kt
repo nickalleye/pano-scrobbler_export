@@ -126,7 +126,7 @@ internal fun updateAppWidget(
                     ChartsListUtils.createMusicItem(
                         appWidgetId,
                         tab,
-                        prefs.images && tab != Stuff.TYPE_ARTISTS,
+                        false,
                         i,
                         item
                     )

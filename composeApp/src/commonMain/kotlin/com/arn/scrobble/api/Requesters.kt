@@ -4,8 +4,6 @@ import co.touchlab.kermit.Logger
 import com.arn.scrobble.BuildKonfig
 import com.arn.scrobble.api.cache.HttpMemoryCache
 import com.arn.scrobble.api.cache.HybridCacheStorage
-import com.arn.scrobble.api.deezer.DeezerRequester
-import com.arn.scrobble.api.itunes.ItunesRequester
 import com.arn.scrobble.api.lastfm.ApiException
 import com.arn.scrobble.api.lastfm.DefaultExpirationPolicy
 import com.arn.scrobble.api.lastfm.LastFm
@@ -13,7 +11,6 @@ import com.arn.scrobble.api.lastfm.LastFmUnauthedRequester
 import com.arn.scrobble.api.lastfm.PageAttr
 import com.arn.scrobble.api.lastfm.PageEntries
 import com.arn.scrobble.api.lastfm.PageResult
-import com.arn.scrobble.api.spotify.SpotifyRequester
 import com.arn.scrobble.imageloader.PanoImageLoader
 import com.arn.scrobble.pref.MainPrefs
 import com.arn.scrobble.utils.PlatformStuff
@@ -89,18 +86,7 @@ object Requesters {
         }
     }
 
-    private val spotifyRequester by lazy { SpotifyRequester() }
-    private val itunesRequester by lazy { ItunesRequester() }
-    private val deezerRequester by lazy { DeezerRequester() }
-
     val lastfmUnauthedRequester by lazy { LastFmUnauthedRequester() }
-
-
-    fun getAltMetadataRequester(source: MetadataLookupEntity.Source) =
-        when (source) {
-            MetadataLookupEntity.Source.deezer -> deezerRequester
-            MetadataLookupEntity.Source.spotify -> spotifyRequester
-        }
 
     private fun createBaseKtorClient(trustAll: Boolean) = invalidatableLazy {
         HttpClient(OkHttp) {
@@ -243,8 +229,6 @@ object Requesters {
         _baseKtorClient.invalidate()
         _genericKtorClient.invalidate()
         _genericKtorTrustAllClient.invalidate()
-        spotifyRequester.invalidateClient()
-        LastFm.LastfmUnscrobbler.invalidateClient()
         PanoImageLoader.invalidate()
     }
 

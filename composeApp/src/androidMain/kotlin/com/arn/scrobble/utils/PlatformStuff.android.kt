@@ -32,8 +32,6 @@ import com.arn.scrobble.api.lastfm.Artist
 import com.arn.scrobble.api.lastfm.MusicEntry
 import com.arn.scrobble.api.lastfm.Track
 import com.arn.scrobble.db.PanoDb
-import com.arn.scrobble.main.ScrobblerState
-import com.arn.scrobble.media.NLService
 import com.arn.scrobble.pref.MainPrefs
 import com.arn.scrobble.ui.PanoSnackbarVisuals
 import com.arn.scrobble.utils.AndroidStuff.applicationContext
@@ -102,96 +100,6 @@ actual object PlatformStuff {
     actual const val supportsMediaUserRating = true
 
     actual const val isDesktop = false
-
-    actual suspend fun checkScrobblerState(requestRebind: Boolean): ScrobblerState {
-        // check NLS enabled
-        // adapted from NotificationManagerCompat.java
-        val cr = applicationContext.contentResolver
-
-        val enabledNotificationListeners = try {
-            Settings.Secure.getString(cr, "enabled_notification_listeners")
-        } catch (e: SecurityException) {
-            Logger.w(e) { "checkScrobblerState: no permission to read enabled_notification_listeners" }
-            null
-        }
-
-        val nlsComponentStr = "${applicationContext.packageName}/${NLService::class.qualifiedName}"
-        // check for the exact component name instead of just package name
-        if (enabledNotificationListeners == null || enabledNotificationListeners.split(":")
-                .none { it == nlsComponentStr }
-        )
-            return ScrobblerState.NLSDisabled
-
-
-        // check pref
-        if (!mainPrefs.data.map { it.scrobblerEnabled }.first())
-            return ScrobblerState.Disabled
-
-        // check NLS running
-
-        val serviceComponent = ComponentName(applicationContext, NLService::class.java)
-        val manager =
-            applicationContext.getSystemService(ActivityManager::class.java)!!
-        val nlsRunning = try {
-            manager.getRunningServices(Integer.MAX_VALUE)
-                ?.find { it.service == serviceComponent }
-                ?.let { it.clientCount > 0 } == true
-        } catch (e: SecurityException) {
-            Logger.e(e) { "isScrobblerRunning: no permission to get running services" }
-            true // just assume true to suppress the error message, if we don't have permission
-        }
-
-        if (!nlsRunning) {
-            val fgNoti = AndroidStuff.mandatoryPersistentNoti ||
-                    mainPrefs.data.map { it.notiPersistent }.first()
-
-            // check kill reason
-            val killedReason = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
-                AndroidStuff.getScrobblerExitReasons().firstOrNull()
-                    ?.let { exitInfo ->
-                        val reasonStr = exitInfo.toString()
-                        val regex =
-                            """reason=\d+ \(([^)]+)\).*?subreason=\d+ \(([^)]+)\)""".toRegex()
-                        val match = regex.find(reasonStr)
-
-                        val isProbablySystemKill = exitInfo.reason in arrayOf(
-                            ApplicationExitInfo.REASON_OTHER,
-                            ApplicationExitInfo.REASON_LOW_MEMORY,
-                            ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE,
-                            ApplicationExitInfo.REASON_UNKNOWN,
-                            ApplicationExitInfo.REASON_SIGNALED,
-                            ApplicationExitInfo.REASON_INITIALIZATION_FAILURE,
-                            ApplicationExitInfo.REASON_PERMISSION_CHANGE,
-                            ApplicationExitInfo.REASON_DEPENDENCY_DIED,
-                            ApplicationExitInfo.REASON_USER_REQUESTED, // xiaomi misreports it
-                        )
-
-                        ScrobblerState.KilledReason(
-                            reasonCode = exitInfo.reason,
-                            reason = match?.groupValues[1]?.takeIf { it != "UNKNOWN" } ?: "",
-                            subReason = match?.groupValues[2]?.takeIf { it != "UNKNOWN" }
-                                ?: "",
-                            desc = exitInfo.description ?: "",
-                            pssMb = (exitInfo.pss / 1024).toInt(),
-                            importance = exitInfo.importance,
-                            isProbablySystemKill = isProbablySystemKill,
-                            fgNoti = fgNoti,
-                        )
-                    }
-            else
-                null
-
-            if (requestRebind) {
-                AndroidStuff.requestRebindFromContentProvider(cr)
-            }
-
-            return ScrobblerState.Killed(killedReason)
-        }
-
-        // running
-        return ScrobblerState.Running
-    }
-
 
     actual fun openInBrowser(url: String) {
         if (isTv) {

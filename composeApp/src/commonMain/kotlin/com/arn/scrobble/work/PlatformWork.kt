@@ -45,7 +45,6 @@ fun getWorker(
     setCommonProgress: suspend (CommonWorkProgress) -> Unit,
 ): CommonWorker {
     return when (name) {
-        PendingScrobblesWorker.NAME -> PendingScrobblesWorker(setCommonProgress)
         DigestType.DIGEST_DAILY.name -> DigestWorker(DigestType.DIGEST_DAILY, setCommonProgress)
         DigestType.DIGEST_WEEKLY.name -> DigestWorker(DigestType.DIGEST_WEEKLY, setCommonProgress)
         DigestType.DIGEST_MONTHLY.name -> DigestWorker(DigestType.DIGEST_MONTHLY, setCommonProgress)
