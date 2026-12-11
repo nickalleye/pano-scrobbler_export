@@ -1,5 +1,5 @@
 <assembly manifestVersion="1.0" xmlns="urn:schemas-microsoft-com:asm.v1">
-    <assemblyIdentity name="kawaiiDango.PanoScrobbler" processorArchitecture="amd64" type="win32"
+    <assemblyIdentity name="kawaiiDango.PanoScrobblerExport" processorArchitecture="amd64" type="win32"
         version="4.0.0.0" />
 
     <dependency>

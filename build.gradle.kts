@@ -38,8 +38,10 @@ extra.apply {
     set("VER_CODE", verCode)
     set("VER_NAME", "${verCode / 100}.${verCode % 100}")
     set("APP_ID", "com.arn.scrobble")
-    set("APP_NAME", "Pano Scrobbler")
-    set("APP_NAME_NO_SPACES", "pano-scrobbler")
+    val appName = if (os.isWindows) "Pano Scrobbler Export" else "Pano Scrobbler"
+    val appNameNoSpaces = if (os.isWindows) "pano-scrobbler-export" else "pano-scrobbler"
+    set("APP_NAME", appName)
+    set("APP_NAME_NO_SPACES", appNameNoSpaces)
     set("RESOURCES_DIR_NAME", resourcesDirName)
     set("IS_WINDOWS", os.isWindows)
     set("IS_LINUX", os.isLinux)

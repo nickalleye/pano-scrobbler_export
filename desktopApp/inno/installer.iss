@@ -1,9 +1,9 @@
-#define APP_NAME "Pano Scrobbler"
-#define APP_NAME_WITHOUT_SPACES "pano-scrobbler"
+#define APP_NAME "Pano Scrobbler Export"
+#define APP_NAME_WITHOUT_SPACES "pano-scrobbler-export"
 #define DEV_NAME "kawaiiDango"
-#define EXE_NAME "pano-scrobbler.exe"
-#define APP_GUID "85173f4e-ca52-4ec9-b77f-c2e0b1ff4209"
-#define APP_AUMID "com.arn.scrobble"
+#define EXE_NAME "pano-scrobbler-export.exe"
+#define APP_GUID "f968eb95-715e-452b-aa5e-66490b2c867b"
+#define APP_AUMID "com.arn.scrobble.export"
 #define NSIS_UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall"
 #define NSIS_APP_SOFTWARE_KEY "Software"
 #define NSIS_LOCALSERVER32_KEY "SOFTWARE\Classes\CLSID"
@@ -31,7 +31,7 @@ UninstallDisplayIcon={app}\{#EXE_NAME}
 Compression=lzma2
 SolidCompression=yes
 OutputDir={#OUT_DIR}
-OutputBaseFilename=pano-scrobbler-windows-x64
+OutputBaseFilename=pano-scrobbler-export-windows-x64-setup
 ChangesAssociations=no
 UserInfoPage=no
 PrivilegesRequiredOverridesAllowed=dialog
@@ -69,10 +69,6 @@ Name: "{autostartup}\{#APP_NAME}"; Filename: "{app}\{#EXE_NAME}"; Parameters: "-
 Filename: "{app}\{#EXE_NAME}"; Description: "Run Application"; Flags: postinstall nowait skipifsilent; Tasks: not msvcneeded
 ; Open msvc url after installation if needed
 Filename: "https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist?view=msvc-170#latest-supported-redistributable-version"; Description: "Download Visual C++ Redistributable"; Flags: postinstall shellexec skipifsilent; Tasks: msvcneeded
-
-[UninstallRun]
-; Kill the main application during uninstallation
-Filename: "{app}\{#EXE_NAME}"; Parameters: "--quit"; Flags: skipifdoesntexist; RunOnceId: "KillApp"
 
 [InstallDelete]
 ; leftover from nsis
